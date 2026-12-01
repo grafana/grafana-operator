@@ -55,8 +55,10 @@ jobs:
       - uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
   golang-tests:
-    name: test / grafana ${{ matrix.grafana_version || 'default version' }}
+    name: test / grafana ${{ matrix.grafana_version || 'default version' }} ${{ matrix.grafana_image == 'docker.io/grafana/grafana' && 'OSS' || 'ENT' }}
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
     needs:
       - docs-only-check
     if: (needs.docs-only-check.outputs.docs_only != 'true')
@@ -65,8 +67,16 @@ jobs:
         grafana_version:
           - 11.0.0
           - "" # default
+        grafana_image:
+          - docker.io/grafana/grafana
+          - docker.io/grafana/grafana-enterprise
+        exclude:
+          # exclude enterprise matrix on workflow runs not permitted to fetch secrets
+          - grafana_image: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.pull_request.base.repo.id) && 'docker.io/grafana/grafana-enterprise' || 'invalid' }}
+
     env:
       GF_TEST_CONTAINER_VERSION: ${{ matrix.grafana_version }}
+      GRAFANA_IMAGE: ${{ matrix.grafana_image }}
     steps:
       - name: Clone repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -94,9 +104,18 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-test-
 
+      - name: Get secrets
+        id: secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@2f1ddaf3ce1aa677356243d0dd584be33cfa35e3 # get-vault-secrets/v2.1
+        if: ${{ matrix.grafana_image == 'docker.io/grafana/grafana-enterprise' }}
+        with:
+          repo_secrets: |
+            GRAFANA_LICENSE=grafana-enterprice-test-license:license
+
       - name: Run test using grafana ${{ matrix.grafana_version || 'default version' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GF_ENTERPRISE_LICENSE_TEXT: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').GRAFANA_LICENSE || '' }}
         run: |
           make test
 
@@ -136,7 +155,6 @@ jobs:
           - version: v1.36.4
             grafana_version: "" # default
           - version: v1.37.0
-            grafana_version: "" # default
     env:
       GF_TEST_CONTAINER_VERSION: ${{ matrix.grafana_version }}
       KUBECONFIG: /home/runner/.kube/kind-grafana-operator-e2e
