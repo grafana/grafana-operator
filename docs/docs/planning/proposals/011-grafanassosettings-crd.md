@@ -130,6 +130,6 @@ With how broad the surface is for SSO settings, any validation is likely to be o
 
 `.spec.provider` Should probably not be validated either. I do not expect the list to change much, but if it does, it's mainly a detriment to users not being able to use new options, similar to what we saw with `GrafanaContactPoint#.spec.type`
 
-Since a Grafana instance can have multiple providers, but is limited to one of each. Defining multiple CRs with the same provider, but different `.spec.settings`, could end up in a reconciliation race. 
+Since a Grafana instance can have multiple providers, but is limited to one of each. Defining multiple CRs with the same provider, but different `.spec.settings`, could end up in a reconciliation race.
 This could be an argument for implementing protection against overwriting existing providers on instances that already contain one with the same `.spec.provider`
 Likely similar to how `GrafanaNotificationPolicy` is tracked in the `metadata.annotations` on the matching `Grafana` CRs.
