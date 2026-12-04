@@ -2,6 +2,7 @@ package tk8s
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -12,6 +13,15 @@ import (
 func GetGrafanaTestContainer(t tHelper, ctx context.Context, image string) testcontainers.Container {
 	t.Helper()
 
+	env := map[string]string{
+		"GF_PLUGINS_PREINSTALL_AUTO_UPDATE": "false",
+	}
+
+	licenseKey := os.Getenv("GF_ENTERPRISE_LICENSE_TEXT")
+	if licenseKey != "" {
+		env["GF_ENTERPRISE_LICENSE_TEXT"] = licenseKey
+	}
+
 	c, err := testcontainers.Run(
 		ctx, image,
 		testcontainers.WithExposedPorts(
@@ -20,11 +30,7 @@ func GetGrafanaTestContainer(t tHelper, ctx context.Context, image string) testc
 		testcontainers.WithAdditionalWaitStrategy(
 			wait.ForHTTP("/api/health").WithStartupTimeout(15*time.Second),
 		),
-		testcontainers.WithEnv(
-			map[string]string{
-				"GF_PLUGINS_PREINSTALL_AUTO_UPDATE": "false",
-			},
-		),
+		testcontainers.WithEnv(env),
 	)
 
 	require.NoError(t, err)

@@ -106,11 +106,16 @@ var _ = BeforeSuite(func() {
 		version = config.GrafanaVersion
 	}
 
-	image := fmt.Sprintf("%s:%s", config.GrafanaImage, version)
+	image := os.Getenv("GRAFANA_IMAGE")
+	if image == "" {
+		image = config.GrafanaImage
+	}
+
+	imageRef := fmt.Sprintf("%s:%s", image, version)
 
 	By("Starting Grafana TestContainer")
 
-	grafanaContainer = tk8s.GetGrafanaTestContainer(t, ctx, image)
+	grafanaContainer = tk8s.GetGrafanaTestContainer(t, ctx, imageRef)
 
 	createSharedTestCRs()
 })
