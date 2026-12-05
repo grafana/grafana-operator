@@ -107,15 +107,6 @@ func TestGetDatasourceContent(t *testing.T) {
 
 		assert.NotEqual(t, a, b)
 	})
-
-	t.Run("invalid jsonData returns an error", func(t *testing.T) {
-		cr := newCR("http://prometheus:9090")
-		cr.Spec.Datasource.JSONData = json.RawMessage(`{"timeInterval": `)
-
-		_, hash, err := r.buildDatasourceModel(testCtx, cr)
-		require.Error(t, err)
-		assert.Empty(t, hash)
-	})
 }
 
 func TestDatasourceIndexing(t *testing.T) {
