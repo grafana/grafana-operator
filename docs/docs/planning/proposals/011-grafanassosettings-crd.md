@@ -21,11 +21,13 @@ Additionally, this unlocks an easier way to share SSO configurations across mult
 
 ## Use Case
 
+Control SSO settings centrally through the operator across a fleet of instances.
 
 
 ## Verification
 
-- Create e2e tests for the operator creating GrafanaSilence from baseline definition
+- Integration tests verifying Grafana/K8s interactions.
+- E2E tests for the operator creating GrafanaSilence from baseline definition.
 
 
 ## Proposal
