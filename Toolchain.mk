@@ -15,7 +15,7 @@ ENVTEST_VERSION ?= $(shell go list -m -f "{{ .Version }}" sigs.k8s.io/controller
 # renovate: datasource=github-tags depName=golangci/golangci-lint
 GOLANGCI_LINT_VERSION = v2.15.0
 # renovate: datasource=github-tags depName=norwoodj/helm-docs
-HELM_DOCS_VERSION = 1.15.0
+HELM_DOCS_VERSION = 1.15.1
 # renovate: datasource=github-tags depName=helm/helm
 HELM_VERSION = v4.3.2
 HUGO_VERSION = 0.151.0
