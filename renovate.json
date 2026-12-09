@@ -22,6 +22,12 @@
     },
     {
       "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "matchManagers": ["gomod"],
       "matchDepTypes": ["indirect"],
       "enabled": false,
       "allowedVersions": "{{currentVersion}}"
