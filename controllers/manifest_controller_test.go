@@ -5,14 +5,28 @@ import (
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 	grafanaclient "github.com/grafana/grafana-operator/v5/controllers/client"
 	"github.com/grafana/grafana-operator/v5/pkg/tk8s"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	. "github.com/onsi/ginkgo/v2"
 )
 
 var _ = Describe("Manifest reconciler", func() {
 	t := GinkgoT()
+
+	playlistSpec := []byte(`{
+"interval": "5m",
+"items": [
+  {
+    "type":  "dashboard_by_tag",
+		"value": "test"
+	}
+],
+"title": "playlist-test"
+}`)
 
 	It("successfully creates playlist from manifest", func() {
 		cr := &v1beta1.GrafanaManifest{
@@ -29,16 +43,7 @@ var _ = Describe("Manifest reconciler", func() {
 						Kind:       "Playlist",
 					},
 					Spec: &apiextensionsv1.JSON{
-						Raw: []byte(`{
-"interval": "5m",
-"items": [
-  {
-    "type":  "dashboard_by_tag",
-		"value": "test"
-	}
-],
-"title": "playlist-test"
-}`),
+						Raw: playlistSpec,
 					},
 				},
 			},
@@ -58,5 +63,83 @@ var _ = Describe("Manifest reconciler", func() {
 		playlists, err := gClient.Playlists.SearchPlaylists(playlists.NewSearchPlaylistsParams())
 		require.NoError(t, err)
 		require.Len(t, playlists.Payload, 1)
+	})
+
+	It("successfully adds and removes invalid patch condition", func() {
+		cr := &v1beta1.GrafanaManifest{
+			Namespace: "default",
+			Name:      "manifest-invalid-condition-test",
+			Spec: v1beta1.GrafanaManifestSpec{
+				GrafanaCommonSpec: commonSpecSynchronized,
+				Template: v1beta1.GrafanaManifestTemplate{
+					Metadata: v1beta1.RequiredObjectMeta{
+						Name: "manifest-invalid-condition-test",
+					},
+					RequiredTypeMeta: v1beta1.RequiredTypeMeta{
+						APIVersion: "playlist.grafana.app/v0alpha1",
+						Kind:       "Playlist",
+					},
+					Spec: &apiextensionsv1.JSON{
+						Raw: playlistSpec,
+					},
+				},
+				Patch: &v1beta1.Patch{
+					Scripts: []string{"."},
+					Env: []v1beta1.PatchEnvVar{
+						{
+							Name: "MISSING",
+							ValueFrom: v1beta1.PatchValueFromSource{
+								SecretKeyRef: &corev1.SecretKeySelector{
+									Name: "does-not-exist",
+									Key:  "value",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		r := GrafanaManifestReconciler{Client: cl, Scheme: cl.Scheme()}
+		req := tk8s.GetRequest(t, cr)
+
+		// Scenario 1: invalid patch condition gets added
+		err := cl.Create(testCtx, cr)
+		require.NoError(t, err)
+
+		_, err = r.Reconcile(testCtx, req)
+		require.Error(t, err)
+
+		err = r.Get(testCtx, req.NamespacedName, cr)
+		require.NoError(t, err)
+
+		want := metav1.Condition{
+			Type:   conditionInvalidSpec,
+			Reason: conditionReasonInvalidPatch,
+		}
+
+		hasCondition := tk8s.HasCondition(t, cr, want)
+		assert.True(t, hasCondition)
+
+		// Scenario 2: invalid patch condition gets removed
+		cr.Spec.Patch = nil
+
+		err = cl.Update(testCtx, cr)
+		require.NoError(t, err)
+
+		_, err = r.Reconcile(testCtx, req)
+		require.NoError(t, err)
+
+		err = r.Get(testCtx, req.NamespacedName, cr)
+		require.NoError(t, err)
+
+		hasCondition = tk8s.HasCondition(t, cr, want)
+		assert.False(t, hasCondition)
+
+		err = cl.Delete(testCtx, cr)
+		require.NoError(t, err)
+
+		_, err = r.Reconcile(testCtx, req)
+		require.NoError(t, err)
 	})
 })
