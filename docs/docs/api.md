@@ -187,7 +187,7 @@ Overrides the FolderSelector<br/>
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -873,7 +873,7 @@ Defaults to the name of the CR<br/>
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -1718,7 +1718,7 @@ This is applied to a resolved dashboard, after variable substitution.<br/>
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -3183,7 +3183,7 @@ GrafanaDatasourceSpec defines the desired state of GrafanaDatasource
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -3871,7 +3871,7 @@ GrafanaFolderSpec defines the desired state of GrafanaFolder
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -4303,7 +4303,7 @@ GrafanaLibraryPanelSpec defines the desired state of GrafanaLibraryPanel
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -5418,7 +5418,7 @@ GrafanaManifestSpec defines the desired state of a GrafanaManifest
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -6088,7 +6088,7 @@ GrafanaMuteTimingSpec defines the desired state of GrafanaMuteTiming
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -6508,7 +6508,7 @@ GrafanaNotificationPolicySpec defines the desired state of GrafanaNotificationPo
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -7499,7 +7499,7 @@ GrafanaNotificationTemplateSpec defines the desired state of GrafanaNotification
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -30015,7 +30015,7 @@ GrafanaServiceAccountSpec defines the desired state of a GrafanaServiceAccount.
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
           <br/>
             <i>Validations</i>:<li>duration(self) > duration('0s'): spec.resyncPeriod must be greater than 0</li>
         </td>
@@ -30499,7 +30499,7 @@ with the rule in the silences list.<br/>
         <td><b>resyncPeriod</b></td>
         <td>string</td>
         <td>
-          How often the resource is synced, defaults to 10m0s if not set<br/>
+          How often the resource is synced, defaults to 100ms if not set<br/>
         </td>
         <td>false</td>
       </tr><tr>
