@@ -3,16 +3,29 @@ package cache
 import (
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"io"
 )
+
+const maxsize = 16 * 1024 * 1024
 
 func Gunzip(compressed []byte) ([]byte, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(compressed))
 	if err != nil {
 		return nil, err
 	}
+	defer gz.Close()
 
-	return io.ReadAll(gz)
+	data, err := io.ReadAll(io.LimitReader(gz, maxsize+1))
+	if err != nil {
+		return nil, err
+	}
+
+	if len(data) > maxsize {
+		return nil, fmt.Errorf("decompressed content exceeds %d bytes", maxsize)
+	}
+
+	return data, nil
 }
 
 func Gzip(content []byte) ([]byte, error) {

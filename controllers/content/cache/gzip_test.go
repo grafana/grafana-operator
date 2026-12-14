@@ -17,3 +17,25 @@ func TestCompressDecompress(t *testing.T) {
 
 	require.JSONEq(t, string(contentJSON), string(decompressed))
 }
+
+func TestGunzipContentAtMaxSize(t *testing.T) {
+	content := make([]byte, maxsize)
+
+	compressed, err := Gzip(content)
+	require.NoError(t, err)
+
+	result, err := Gunzip(compressed)
+	require.NoError(t, err)
+
+	require.Len(t, result, maxsize)
+}
+
+func TestGunzipContentOverMaxSize(t *testing.T) {
+	content := make([]byte, maxsize+1)
+
+	compressed, err := Gzip(content)
+	require.NoError(t, err)
+
+	_, err = Gunzip(compressed)
+	require.Error(t, err)
+}
