@@ -54,6 +54,12 @@
         "docker.io/grafana/grafana"
       ],
       "groupName": "grafana image"
+    },
+    {
+      "matchPackageNames": [
+        "github.com/grafana/grafana/**"
+      ],
+      "groupName": "grafana go deps"
     }
   ],
   "customManagers": [
