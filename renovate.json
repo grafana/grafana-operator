@@ -48,6 +48,12 @@
         "norwoodj/helm-docs"
       ],
       "addLabels": ["release-ignore"]
+    },
+    {
+      "matchPackageNames": [
+        "docker.io/grafana/grafana"
+      ],
+      "groupName": "grafana image"
     }
   ],
   "customManagers": [
