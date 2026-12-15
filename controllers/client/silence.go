@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -130,7 +131,7 @@ func GetSilence(ctx context.Context, cl client.Client, cr *v1beta1.Grafana, id s
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, gURL.JoinPath(silenceEndpoint, id).String(), http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, gURL.JoinPath(silenceEndpoint, url.PathEscape(id)).String(), http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("building request to get silence: %w", err)
 	}
@@ -174,7 +175,7 @@ func DeleteSilence(ctx context.Context, cl client.Client, cr *v1beta1.Grafana, i
 		return err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, gURL.JoinPath(silenceEndpoint, id).String(), http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, gURL.JoinPath(silenceEndpoint, url.PathEscape(id)).String(), http.NoBody)
 	if err != nil {
 		return fmt.Errorf("building request to delete silence: %w", err)
 	}
