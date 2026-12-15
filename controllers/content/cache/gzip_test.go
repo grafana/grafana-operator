@@ -19,7 +19,7 @@ func TestCompressDecompress(t *testing.T) {
 }
 
 func TestGunzipContentAtMaxSize(t *testing.T) {
-	content := make([]byte, maxsize)
+	content := make([]byte, maxUncompressedSize)
 
 	compressed, err := Gzip(content)
 	require.NoError(t, err)
@@ -27,11 +27,11 @@ func TestGunzipContentAtMaxSize(t *testing.T) {
 	result, err := Gunzip(compressed)
 	require.NoError(t, err)
 
-	require.Len(t, result, maxsize)
+	require.Len(t, result, maxUncompressedSize)
 }
 
 func TestGunzipContentOverMaxSize(t *testing.T) {
-	content := make([]byte, maxsize+1)
+	content := make([]byte, maxUncompressedSize+1)
 
 	compressed, err := Gzip(content)
 	require.NoError(t, err)

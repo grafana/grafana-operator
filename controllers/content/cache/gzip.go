@@ -7,7 +7,10 @@ import (
 	"io"
 )
 
-const maxsize = 16 * 1024 * 1024
+// The 16Mi limit was chosen as it is the default message size accepted by Grafana.
+// 16Mi should be enough for extremely complex dashboards as well but if people
+// complain, we can expose this as a config setting
+const maxUncompressedSize = 16 * 1024 * 1024
 
 func Gunzip(compressed []byte) ([]byte, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(compressed))
@@ -16,13 +19,13 @@ func Gunzip(compressed []byte) ([]byte, error) {
 	}
 	defer gz.Close()
 
-	data, err := io.ReadAll(io.LimitReader(gz, maxsize+1))
+	data, err := io.ReadAll(io.LimitReader(gz, maxUncompressedSize+1))
 	if err != nil {
 		return nil, err
 	}
 
-	if len(data) > maxsize {
-		return nil, fmt.Errorf("decompressed content exceeds %d bytes", maxsize)
+	if len(data) > maxUncompressedSize {
+		return nil, fmt.Errorf("decompressed content exceeds %d bytes", maxUncompressedSize)
 	}
 
 	return data, nil
