@@ -327,14 +327,25 @@ func (r *GrafanaDatasourceReconciler) onDatasourceCreated(ctx context.Context, g
 	return grafana.AddNamespacedResource(ctx, r.Client, cr, cr.NamespacedResource())
 }
 
+// Exists reports whether the datasource is present in Grafana and returns its remote UID.
+// It matches on UID first and only lists all datasources to match on name when the UID is unknown to Grafana.
 func (r *GrafanaDatasourceReconciler) Exists(gClient *genapi.GrafanaHTTPAPI, uid, name string) (bool, string, error) {
+	_, err := gClient.Datasources.GetDataSourceByUID(uid) //nolint:errcheck
+	if err == nil {
+		return true, uid, nil
+	}
+
+	if IsNotErrorType[*datasources.GetDataSourceByUIDNotFound](err) {
+		return false, "", fmt.Errorf("fetching data source by uid %s: %w", uid, err)
+	}
+
 	items, err := gClient.Datasources.GetDataSources()
 	if err != nil {
 		return false, "", fmt.Errorf("fetching data sources: %w", err)
 	}
 
 	for _, datasource := range items.Payload {
-		if datasource.UID == uid || datasource.Name == name {
+		if datasource.Name == name {
 			return true, datasource.UID, nil
 		}
 	}

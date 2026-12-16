@@ -2,8 +2,12 @@ package controllers
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	genapi "github.com/grafana/grafana-openapi-client-go/client"
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 	grafanaclient "github.com/grafana/grafana-operator/v5/controllers/client"
 	"github.com/grafana/grafana-operator/v5/pkg/tk8s"
@@ -41,6 +45,140 @@ func TestGetDatasourceContent(t *testing.T) {
 		assert.NotEmpty(t, hash)
 		assert.Equal(t, want, got)
 	})
+}
+
+func TestDatasourceExists(t *testing.T) {
+	const (
+		listPath = "GET /api/datasources"
+		byUID    = "GET /api/datasources/uid/cr-uid"
+	)
+
+	respond := func(status int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			fmt.Fprint(w, body)
+		}
+	}
+
+	notFound := respond(http.StatusNotFound, `{"message": "Data source not found"}`)
+	serverError := respond(http.StatusInternalServerError, `{"message": "boom"}`)
+	list := respond(http.StatusOK, `[
+		{"uid": "other-uid", "name": "other"},
+		{"uid": "remote-uid", "name": "prometheus"}
+	]`)
+
+	tests := []struct {
+		name         string
+		handlers     map[string]http.HandlerFunc
+		wantExists   bool
+		wantUID      string
+		wantErr      string
+		wantRequests []string
+	}{
+		{
+			name: "found by uid without listing",
+			handlers: map[string]http.HandlerFunc{
+				byUID:    respond(http.StatusOK, `{"uid": "cr-uid", "name": "renamed-in-grafana"}`),
+				listPath: list,
+			},
+			wantExists:   true,
+			wantUID:      "cr-uid",
+			wantRequests: []string{byUID},
+		},
+		{
+			name: "unknown uid is adopted by name",
+			handlers: map[string]http.HandlerFunc{
+				byUID:    notFound,
+				listPath: list,
+			},
+			wantExists:   true,
+			wantUID:      "remote-uid",
+			wantRequests: []string{byUID, listPath},
+		},
+		{
+			name: "not found by uid or name",
+			handlers: map[string]http.HandlerFunc{
+				byUID:    notFound,
+				listPath: respond(http.StatusOK, `[]`),
+			},
+			wantRequests: []string{byUID, listPath},
+		},
+		{
+			name: "uid lookup failure is not treated as missing",
+			handlers: map[string]http.HandlerFunc{
+				byUID:    serverError,
+				listPath: list,
+			},
+			wantErr:      "fetching data source by uid cr-uid",
+			wantRequests: []string{byUID},
+		},
+		{
+			name: "forbidden uid lookup is not treated as missing",
+			handlers: map[string]http.HandlerFunc{
+				byUID:    respond(http.StatusForbidden, `{"message": "forbidden"}`),
+				listPath: list,
+			},
+			wantErr:      "fetching data source by uid cr-uid",
+			wantRequests: []string{byUID},
+		},
+		{
+			name: "list failure",
+			handlers: map[string]http.HandlerFunc{
+				byUID:    notFound,
+				listPath: serverError,
+			},
+			wantErr:      "fetching data sources",
+			wantRequests: []string{byUID, listPath},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gClient, requests := fakeDatasourceAPI(t, tt.handlers)
+
+			r := &GrafanaDatasourceReconciler{}
+
+			exists, uid, err := r.Exists(gClient, "cr-uid", "prometheus")
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, tt.wantErr)
+			}
+
+			assert.Equal(t, tt.wantExists, exists)
+			assert.Equal(t, tt.wantUID, uid)
+			assert.Equal(t, tt.wantRequests, *requests)
+		})
+	}
+}
+
+// fakeDatasourceAPI serves handlers, keyed by ServeMux pattern, on a test server and returns a client for it.
+// The returned slice records the pattern of every request served, in order.
+func fakeDatasourceAPI(t *testing.T, handlers map[string]http.HandlerFunc) (*genapi.GrafanaHTTPAPI, *[]string) {
+	t.Helper()
+
+	var requests []string
+
+	mux := http.NewServeMux()
+	for pattern, handler := range handlers {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, req *http.Request) {
+			requests = append(requests, pattern)
+
+			handler(w, req)
+		})
+	}
+
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+
+	gClient := genapi.NewHTTPClientWithConfig(nil, &genapi.TransportConfig{
+		Schemes:  []string{"http"},
+		Host:     ts.Listener.Addr().String(),
+		BasePath: "/api",
+	})
+
+	return gClient, &requests
 }
 
 func TestDatasourceIndexing(t *testing.T) {
