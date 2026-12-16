@@ -424,22 +424,10 @@ func (r *GrafanaDashboardReconciler) reconcileWithInstance(ctx context.Context, 
 	}
 
 	title := fmt.Sprintf("%s", dashboardModel["title"])
-	remoteUID := uid
 
-	if cr.Spec.CustomUID == "" {
-		log.V(1).Info(".spec.uid empty, verifying uid has not changed using search")
-
-		remoteUID, err = r.Exists(gClient, uid, title, folderUID)
-		if err != nil {
-			return err
-		}
-	}
-
-	dashWithMeta, err := gClient.Dashboards.GetDashboardByUID(remoteUID)
+	remoteUID, dashWithMeta, err := r.getRemoteDashboard(gClient, uid, title, folderUID, cr.Spec.CustomUID == "")
 	if err != nil {
-		if IsNotErrorType[*dashboards.GetDashboardByUIDNotFound](err) {
-			return err
-		}
+		return err
 	}
 
 	exists := dashWithMeta != nil
@@ -635,6 +623,31 @@ func (r *GrafanaDashboardReconciler) getPublicSharingDTO(cr *v1beta1.GrafanaDash
 		AnnotationsEnabled:   getDefault(&pdash.AnnotationsEnabled, false),
 		TimeSelectionEnabled: getDefault(&pdash.TimeSelectionEnabled, false),
 	}, nil
+}
+
+// getRemoteDashboard fetches the dashboard by uid.
+// When it is not found and searchByTitle is set, it searches for a dashboard with the same title in the same folder instead.
+// The returned dashboard is nil when nothing was found.
+func (r *GrafanaDashboardReconciler) getRemoteDashboard(gClient *genapi.GrafanaHTTPAPI, uid, title, folderUID string, searchByTitle bool) (string, *dashboards.GetDashboardByUIDOK, error) {
+	dash, err := gClient.Dashboards.GetDashboardByUID(uid)
+	if err == nil {
+		return uid, dash, nil
+	}
+
+	if IsNotErrorType[*dashboards.GetDashboardByUIDNotFound](err) {
+		return "", nil, err
+	}
+
+	if !searchByTitle {
+		return "", nil, nil
+	}
+
+	remoteUID, err := r.Exists(gClient, uid, title, folderUID)
+	if err != nil || remoteUID == "" {
+		return "", nil, err
+	}
+
+	return r.getRemoteDashboard(gClient, remoteUID, title, folderUID, false)
 }
 
 func (r *GrafanaDashboardReconciler) Exists(gClient *genapi.GrafanaHTTPAPI, uid, title, folderUID string) (string, error) {
