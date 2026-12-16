@@ -23,7 +23,9 @@ import (
 	"time"
 	"uuid"
 
+	genapi "github.com/grafana/grafana-openapi-client-go/client"
 	"github.com/grafana/grafana-openapi-client-go/client/dashboards"
+	"github.com/grafana/grafana-openapi-client-go/client/folders"
 	"github.com/grafana/grafana-openapi-client-go/models"
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 	grafanaclient "github.com/grafana/grafana-operator/v5/controllers/client"
@@ -640,6 +642,104 @@ var _ = Describe("Dashboard Reconciler", Ordered, func() {
 		require.NoError(t, err)
 	})
 })
+
+var _ = Describe("Dashboard reconciler: getRemoteDashboard", func() {
+	t := GinkgoT()
+
+	const (
+		folderUID = "remote-dash-folder"
+		title     = "remote-dash-title"
+	)
+
+	var gClient *genapi.GrafanaHTTPAPI
+
+	BeforeEach(func() {
+		var err error
+
+		gClient, err = grafanaclient.NewGeneratedGrafanaClient(testCtx, cl, externalGrafanaCr)
+		require.NoError(t, err)
+
+		_, err = gClient.Folders.CreateFolder(&models.CreateFolderCommand{UID: folderUID, Title: folderUID}) //nolint:errcheck
+		require.NoError(t, err)
+
+		DeferCleanup(func() {
+			_, err := gClient.Folders.DeleteFolder(folders.NewDeleteFolderParams().WithFolderUID(folderUID)) //nolint:errcheck
+			require.NoError(t, err)
+		})
+	})
+
+	create := func(uid, title, folderUID string) {
+		_, err := gClient.Dashboards.PostDashboard(&models.SaveDashboardCommand{ //nolint:errcheck
+			Dashboard: map[string]any{"uid": uid, "title": title},
+			FolderUID: folderUID,
+		})
+		require.NoError(t, err)
+
+		DeferCleanup(func() {
+			_, err := gClient.Dashboards.DeleteDashboardByUID(uid) //nolint:errcheck
+			require.NoError(t, err)
+		})
+	}
+
+	r := &GrafanaDashboardReconciler{}
+
+	It("finds the dashboard by uid without falling back to search", func() {
+		create("remote-dash-uid", title, folderUID)
+		create("remote-dash-other", title, "")
+
+		uid, dash, err := r.getRemoteDashboard(gClient, "remote-dash-uid", title, folderUID, true)
+		require.NoError(t, err)
+		assert.Equal(t, "remote-dash-uid", uid)
+		require.NotNil(t, dash)
+		assert.Equal(t, folderUID, dash.Payload.Meta.FolderUID)
+	})
+
+	It("adopts a dashboard with the same title in the same folder when the uid is unknown", func() {
+		create("remote-dash-elsewhere", title, "")
+		create("remote-dash-adopt", title, folderUID)
+
+		uid, dash, err := r.getRemoteDashboard(gClient, "remote-dash-unknown", title, folderUID, true)
+		require.NoError(t, err)
+		assert.Equal(t, "remote-dash-adopt", uid)
+		require.NotNil(t, dash)
+		assert.Equal(t, folderUID, dash.Payload.Meta.FolderUID)
+	})
+
+	It("does not search by title when spec.uid is set", func() {
+		create("remote-dash-same-title", title, folderUID)
+
+		uid, dash, err := r.getRemoteDashboard(gClient, "remote-dash-unknown", title, folderUID, false)
+		require.NoError(t, err)
+		assert.Empty(t, uid)
+		assert.Nil(t, dash)
+	})
+
+	It("reports a missing dashboard", func() {
+		uid, dash, err := r.getRemoteDashboard(gClient, "remote-dash-unknown", title, folderUID, true)
+		require.NoError(t, err)
+		assert.Empty(t, uid)
+		assert.Nil(t, dash)
+	})
+
+	It("returns an error instead of searching by title when Grafana fails", func() {
+		uid, dash, err := r.getRemoteDashboard(unreachableGrafanaClient(), "remote-dash-uid", title, folderUID, true)
+		require.Error(t, err)
+		assert.Empty(t, uid)
+		assert.Nil(t, dash)
+	})
+})
+
+// unreachableGrafanaClient returns a client for an address nothing listens on, so every request fails without a 404.
+func unreachableGrafanaClient() *genapi.GrafanaHTTPAPI {
+	ts := httptest.NewServer(nil)
+	ts.Close()
+
+	return genapi.NewHTTPClientWithConfig(nil, &genapi.TransportConfig{
+		Schemes:  []string{"http"},
+		Host:     ts.Listener.Addr().String(),
+		BasePath: "/api",
+	})
+}
 
 func TestGrafanaDashboardReconcilerMatchesStateInGrafana(t *testing.T) {
 	const uid = "myuid"
