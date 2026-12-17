@@ -6,6 +6,8 @@
   "ignorePresets": [":maintainLockFilesWeekly"],
   "ignoreDeps": [
     "ghcr.io/grafana/grafana-operator",
+    "github.com/grafana/grafana/apps/folder",
+    "github.com/grafana/grafana/pkg/apimachinery",
     "github.com/openshift/api"
   ],
   "ignorePaths": [
@@ -54,12 +56,6 @@
         "docker.io/grafana/grafana"
       ],
       "groupName": "grafana image"
-    },
-    {
-      "matchPackageNames": [
-        "github.com/grafana/grafana/**"
-      ],
-      "groupName": "grafana go deps"
     }
   ],
   "customManagers": [
