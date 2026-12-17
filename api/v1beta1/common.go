@@ -22,7 +22,7 @@ func (p *Patch) GetConfigMapRefs(namespace string) []string {
 		return []string{}
 	}
 
-	var refs []string
+	refs := []string{}
 
 	for _, e := range p.Env {
 		v := e.ValueFrom.ConfigMapKeyRef
@@ -40,7 +40,7 @@ func (p *Patch) GetSecretRefs(namespace string) []string {
 		return []string{}
 	}
 
-	var refs []string
+	refs := []string{}
 
 	for _, e := range p.Env {
 		v := e.ValueFrom.SecretKeyRef
