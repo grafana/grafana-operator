@@ -32,7 +32,9 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 )
@@ -249,9 +251,102 @@ func (r *GrafanaManifestReconciler) reconcileWithInstance(ctx context.Context, i
 }
 
 // SetupWithManager sets up the controller with the Manager.
-func (r *GrafanaManifestReconciler) SetupWithManager(mgr ctrl.Manager) error {
+func (r *GrafanaManifestReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
+	const (
+		secretIndexKey    string = ".metadata.secret"
+		configMapIndexKey string = ".metadata.configMap"
+	)
+
+	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaManifest{}, secretIndexKey,
+		r.indexSecretSource()); err != nil {
+		return fmt.Errorf("failed setting secret index fields: %w", err)
+	}
+
+	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaManifest{}, configMapIndexKey,
+		r.indexConfigMapSource()); err != nil {
+		return fmt.Errorf("failed setting configmap index fields: %w", err)
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1beta1.GrafanaManifest{}).
 		WithEventFilter(ignoreStatusUpdates()).
+		Watches(
+			&corev1.ConfigMap{},
+			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(configMapIndexKey)),
+		).
+		Watches(
+			&corev1.Secret{},
+			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(secretIndexKey)),
+		).
 		Complete(r)
+}
+
+func (r *GrafanaManifestReconciler) indexConfigMapSource() func(o client.Object) []string {
+	return func(o client.Object) []string {
+		cr, ok := o.(*v1beta1.GrafanaManifest)
+		if !ok {
+			panic(fmt.Sprintf("Expected a GrafanaManifest, got %T", o))
+		}
+
+		if cr.Spec.Patch == nil {
+			return []string{}
+		}
+
+		var configMapRefs []string
+
+		for _, e := range cr.Spec.Patch.Env {
+			if e.ValueFrom.ConfigMapKeyRef != nil {
+				ref := fmt.Sprintf("%s/%s", cr.Namespace, e.ValueFrom.ConfigMapKeyRef.Name)
+				configMapRefs = append(configMapRefs, ref)
+			}
+		}
+
+		return configMapRefs
+	}
+}
+
+func (r *GrafanaManifestReconciler) indexSecretSource() func(o client.Object) []string {
+	return func(o client.Object) []string {
+		cr, ok := o.(*v1beta1.GrafanaManifest)
+		if !ok {
+			panic(fmt.Sprintf("Expected a GrafanaManifest, got %T", o))
+		}
+
+		if cr.Spec.Patch == nil {
+			return []string{}
+		}
+
+		var secretRefs []string
+
+		for _, e := range cr.Spec.Patch.Env {
+			if e.ValueFrom.SecretKeyRef != nil {
+				ref := fmt.Sprintf("%s/%s", cr.Namespace, e.ValueFrom.SecretKeyRef.Name)
+				secretRefs = append(secretRefs, ref)
+			}
+		}
+
+		return secretRefs
+	}
+}
+
+func (r *GrafanaManifestReconciler) requestsForChangeByField(indexKey string) handler.MapFunc {
+	return func(ctx context.Context, o client.Object) []reconcile.Request {
+		var list v1beta1.GrafanaManifestList
+		if err := r.List(ctx, &list, client.MatchingFields{
+			indexKey: fmt.Sprintf("%s/%s", o.GetNamespace(), o.GetName()),
+		}); err != nil {
+			logf.FromContext(ctx).Error(err, "failed to list manifests for watch mapping")
+			return nil
+		}
+
+		var reqs []reconcile.Request
+		for _, cr := range list.Items {
+			reqs = append(reqs, reconcile.Request{
+				Namespace: cr.Namespace,
+				Name:      cr.Name,
+			})
+		}
+
+		return reqs
+	}
 }
