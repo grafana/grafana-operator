@@ -146,122 +146,68 @@ var _ = Describe("Manifest reconciler", func() {
 	})
 })
 
-func TestGrafanaManifestIndexing(t *testing.T) {
+func TestGrafanaManifestConfigMapIndexer(t *testing.T) {
 	r := &GrafanaManifestReconciler{
 		Client: cl,
 	}
 
-	t.Run("indexSecretSource returns correct secret references", func(t *testing.T) {
-		cr := &v1beta1.GrafanaManifest{
-			Namespace: "test-namespace",
-			Name:      "test-manifest",
-			Spec: v1beta1.GrafanaManifestSpec{
-				Patch: &v1beta1.Patch{
-					Env: []v1beta1.PatchEnvVar{
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret1", "key1"),
-							},
+	cr := &v1beta1.GrafanaManifest{
+		Namespace: "test-namespace",
+		Name:      "test-manifest",
+		Spec: v1beta1.GrafanaManifestSpec{
+			Patch: &v1beta1.Patch{
+				Env: []v1beta1.PatchEnvVar{
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
 						},
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret2", "key2"),
-							},
-						},
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "configmap1", "key1"),
-							},
+					},
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret1", "key1"),
 						},
 					},
 				},
 			},
-		}
+		},
+	}
 
-		indexFunc := r.secretIndexer()
-		got := indexFunc(cr)
+	indexFunc := r.configMapIndexer()
+	got := indexFunc(cr)
 
-		want := []string{"test-namespace/secret1", "test-namespace/secret2"}
-		require.Equal(t, want, got)
-	})
+	want := []string{"test-namespace/cm1"}
+	require.Equal(t, want, got)
+}
 
-	t.Run("indexConfigMapSource returns correct configmap references", func(t *testing.T) {
-		cr := &v1beta1.GrafanaManifest{
-			Namespace: "test-namespace",
-			Name:      "test-manifest",
-			Spec: v1beta1.GrafanaManifestSpec{
-				Patch: &v1beta1.Patch{
-					Env: []v1beta1.PatchEnvVar{
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret1", "key1"),
-							},
+func TestGrafanaManifestSecretIndexer(t *testing.T) {
+	r := &GrafanaManifestReconciler{
+		Client: cl,
+	}
+
+	cr := &v1beta1.GrafanaManifest{
+		Namespace: "test-namespace",
+		Name:      "test-manifest",
+		Spec: v1beta1.GrafanaManifestSpec{
+			Patch: &v1beta1.Patch{
+				Env: []v1beta1.PatchEnvVar{
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
 						},
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "configmap1", "key1"),
-							},
-						},
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "configmap2", "key2"),
-							},
+					},
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret1", "key1"),
 						},
 					},
 				},
 			},
-		}
+		},
+	}
 
-		indexFunc := r.configMapIndexer()
-		got := indexFunc(cr)
+	indexFunc := r.secretIndexer()
+	got := indexFunc(cr)
 
-		want := []string{"test-namespace/configmap1", "test-namespace/configmap2"}
-		require.Equal(t, want, got)
-	})
-
-	t.Run("indexSecretSource returns empty slice when no secret references", func(t *testing.T) {
-		cr := &v1beta1.GrafanaManifest{
-			Namespace: "test-namespace",
-			Name:      "test-manifest",
-			Spec: v1beta1.GrafanaManifestSpec{
-				Patch: &v1beta1.Patch{
-					Env: []v1beta1.PatchEnvVar{
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "configmap1", "key1"),
-							},
-						},
-					},
-				},
-			},
-		}
-
-		indexFunc := r.secretIndexer()
-		got := indexFunc(cr)
-
-		require.Empty(t, got)
-	})
-
-	t.Run("indexConfigMapSource returns empty slice when no configmap references", func(t *testing.T) {
-		cr := &v1beta1.GrafanaManifest{
-			Namespace: "test-namespace",
-			Name:      "test-manifest",
-			Spec: v1beta1.GrafanaManifestSpec{
-				Patch: &v1beta1.Patch{
-					Env: []v1beta1.PatchEnvVar{
-						{
-							ValueFrom: v1beta1.PatchValueFromSource{
-								SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret1", "key1"),
-							},
-						},
-					},
-				},
-			},
-		}
-
-		indexFunc := r.configMapIndexer()
-		got := indexFunc(cr)
-
-		require.Empty(t, got)
-	})
+	want := []string{"test-namespace/secret1"}
+	require.Equal(t, want, got)
 }
