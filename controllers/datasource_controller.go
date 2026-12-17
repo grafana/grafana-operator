@@ -495,9 +495,12 @@ func (r *GrafanaDatasourceReconciler) buildDatasourceModel(ctx context.Context, 
 		return nil, "", fmt.Errorf("deserializing expanded datasource model from json: %w", err)
 	}
 
-	// TODO Remove hashing along with the Status.Hash field
-	hash := sha256.New()
-	hash.Write(newBytes)
+	// ajson does not preserve key order, so newBytes differs between calls for the same spec
+	canonical, err := json.Marshal(&res)
+	if err != nil {
+		return nil, "", fmt.Errorf("encoding datasource model as json: %w", err)
+	}
 
-	return &res, fmt.Sprintf("%x", hash.Sum(nil)), nil
+	// TODO Remove hashing along with the Status.Hash field
+	return &res, fmt.Sprintf("%x", sha256.Sum256(canonical)), nil
 }

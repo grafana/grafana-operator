@@ -41,6 +41,43 @@ func TestGetDatasourceContent(t *testing.T) {
 		assert.NotEmpty(t, hash)
 		assert.Equal(t, want, got)
 	})
+
+	newCR := func(url string) *v1beta1.GrafanaDatasource {
+		return &v1beta1.GrafanaDatasource{
+			Spec: v1beta1.GrafanaDatasourceSpec{
+				CustomUID: "stable-hash",
+				Datasource: &v1beta1.GrafanaDatasourceInternal{
+					Name:           "prometheus",
+					Type:           "prometheus",
+					Access:         "proxy",
+					URL:            url,
+					JSONData:       json.RawMessage(`{"timeInterval": "10s", "tlsSkipVerify": true, "httpHeaderName1": "Authorization"}`),
+					SecureJSONData: json.RawMessage(`{"httpHeaderValue1": "Bearer token"}`),
+				},
+			},
+		}
+	}
+
+	t.Run("hash is stable for an unchanged spec", func(t *testing.T) {
+		_, want, err := reconciler.buildDatasourceModel(testCtx, newCR("http://prometheus:9090"))
+		require.NoError(t, err)
+
+		for range 100 {
+			_, got, err := reconciler.buildDatasourceModel(testCtx, newCR("http://prometheus:9090"))
+			require.NoError(t, err)
+			require.Equal(t, want, got)
+		}
+	})
+
+	t.Run("hash changes when the spec changes", func(t *testing.T) {
+		_, a, err := reconciler.buildDatasourceModel(testCtx, newCR("http://prometheus:9090"))
+		require.NoError(t, err)
+
+		_, b, err := reconciler.buildDatasourceModel(testCtx, newCR("http://prometheus:9091"))
+		require.NoError(t, err)
+
+		assert.NotEqual(t, a, b)
+	})
 }
 
 func TestDatasourceIndexing(t *testing.T) {
