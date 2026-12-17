@@ -274,11 +274,15 @@ func (r *GrafanaManifestReconciler) SetupWithManager(ctx context.Context, mgr ct
 		)).
 		Watches(
 			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(configMapIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(configMapIndexKey),
+			),
 		).
 		Watches(
 			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(secretIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(secretIndexKey),
+			),
 		).
 		Complete(r)
 }
@@ -309,7 +313,7 @@ func (r *GrafanaManifestReconciler) secretIndexer() func(o client.Object) []stri
 	}
 }
 
-func (r *GrafanaManifestReconciler) requestsForChangeByField(indexKey string) handler.MapFunc {
+func (r *GrafanaManifestReconciler) generateRequestsForRelatedCRs(indexKey string) handler.MapFunc {
 	return func(ctx context.Context, o client.Object) []reconcile.Request {
 		var list v1beta1.GrafanaManifestList
 		if err := r.List(ctx, &list, client.MatchingFields{
