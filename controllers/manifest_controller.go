@@ -288,20 +288,9 @@ func (r *GrafanaManifestReconciler) indexConfigMapSource() func(o client.Object)
 			panic(fmt.Sprintf("Expected a GrafanaManifest, got %T", o))
 		}
 
-		if cr.Spec.Patch == nil {
-			return []string{}
-		}
+		refs := cr.Spec.Patch.GetConfigMapRefs(cr.Namespace)
 
-		var configMapRefs []string
-
-		for _, e := range cr.Spec.Patch.Env {
-			if e.ValueFrom.ConfigMapKeyRef != nil {
-				ref := fmt.Sprintf("%s/%s", cr.Namespace, e.ValueFrom.ConfigMapKeyRef.Name)
-				configMapRefs = append(configMapRefs, ref)
-			}
-		}
-
-		return configMapRefs
+		return refs
 	}
 }
 
@@ -312,20 +301,9 @@ func (r *GrafanaManifestReconciler) indexSecretSource() func(o client.Object) []
 			panic(fmt.Sprintf("Expected a GrafanaManifest, got %T", o))
 		}
 
-		if cr.Spec.Patch == nil {
-			return []string{}
-		}
+		refs := cr.Spec.Patch.GetSecretRefs(cr.Namespace)
 
-		var secretRefs []string
-
-		for _, e := range cr.Spec.Patch.Env {
-			if e.ValueFrom.SecretKeyRef != nil {
-				ref := fmt.Sprintf("%s/%s", cr.Namespace, e.ValueFrom.SecretKeyRef.Name)
-				secretRefs = append(secretRefs, ref)
-			}
-		}
-
-		return secretRefs
+		return refs
 	}
 }
 
