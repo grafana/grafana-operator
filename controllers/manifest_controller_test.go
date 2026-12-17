@@ -178,7 +178,7 @@ func TestGrafanaManifestIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := r.indexSecretSource()
+		indexFunc := r.secretIndexer()
 		got := indexFunc(cr)
 
 		want := []string{"test-namespace/secret1", "test-namespace/secret2"}
@@ -212,7 +212,7 @@ func TestGrafanaManifestIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := r.indexConfigMapSource()
+		indexFunc := r.configMapIndexer()
 		got := indexFunc(cr)
 
 		want := []string{"test-namespace/configmap1", "test-namespace/configmap2"}
@@ -236,7 +236,7 @@ func TestGrafanaManifestIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := r.indexSecretSource()
+		indexFunc := r.secretIndexer()
 		got := indexFunc(cr)
 
 		require.Empty(t, got)
@@ -259,7 +259,7 @@ func TestGrafanaManifestIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := r.indexConfigMapSource()
+		indexFunc := r.configMapIndexer()
 		got := indexFunc(cr)
 
 		require.Empty(t, got)

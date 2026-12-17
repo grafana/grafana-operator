@@ -258,12 +258,12 @@ func (r *GrafanaManifestReconciler) SetupWithManager(ctx context.Context, mgr ct
 	)
 
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaManifest{}, secretIndexKey,
-		r.indexSecretSource()); err != nil {
+		r.secretIndexer()); err != nil {
 		return fmt.Errorf("failed setting secret index fields: %w", err)
 	}
 
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaManifest{}, configMapIndexKey,
-		r.indexConfigMapSource()); err != nil {
+		r.configMapIndexer()); err != nil {
 		return fmt.Errorf("failed setting configmap index fields: %w", err)
 	}
 
@@ -281,7 +281,7 @@ func (r *GrafanaManifestReconciler) SetupWithManager(ctx context.Context, mgr ct
 		Complete(r)
 }
 
-func (r *GrafanaManifestReconciler) indexConfigMapSource() func(o client.Object) []string {
+func (r *GrafanaManifestReconciler) configMapIndexer() func(o client.Object) []string {
 	return func(o client.Object) []string {
 		cr, ok := o.(*v1beta1.GrafanaManifest)
 		if !ok {
@@ -294,7 +294,7 @@ func (r *GrafanaManifestReconciler) indexConfigMapSource() func(o client.Object)
 	}
 }
 
-func (r *GrafanaManifestReconciler) indexSecretSource() func(o client.Object) []string {
+func (r *GrafanaManifestReconciler) secretIndexer() func(o client.Object) []string {
 	return func(o client.Object) []string {
 		cr, ok := o.(*v1beta1.GrafanaManifest)
 		if !ok {
