@@ -9,6 +9,14 @@ set -eu
 # Find the script directory
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 
+# In CI, skip the host port mappings for 80/443: ingress isn't used there and
+# the bind fails if another process on the runner already holds those ports.
+if [[ "${CI:-}" == "true" ]]; then
+    KIND_CLUSTER_CONFIG=${KIND_CLUSTER_CONFIG:-${SCRIPT_DIR}/resources/cluster-ci.yaml}
+else
+    KIND_CLUSTER_CONFIG=${KIND_CLUSTER_CONFIG:-${SCRIPT_DIR}/resources/cluster.yaml}
+fi
+
 # Check if named kind cluster already exists
 if [[ "$($KIND get clusters)" =~ "$KIND_CLUSTER_NAME" ]]; then
     exit 0
@@ -22,5 +30,5 @@ echo "###############################"
 ${KIND} --kubeconfig "${KUBECONFIG}" create cluster \
     --name "${KIND_CLUSTER_NAME}" \
     --wait 120s \
-    --config="${SCRIPT_DIR}/resources/cluster.yaml" \
+    --config="${KIND_CLUSTER_CONFIG}" \
     --image="kindest/node:${KIND_NODE_VERSION}"
