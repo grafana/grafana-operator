@@ -1,0 +1,6 @@
+# Used in CI: no extraPortMappings, so cluster creation can't fail when
+# ports 80/443 are already bound on the runner. Ingress isn't used in CI.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
