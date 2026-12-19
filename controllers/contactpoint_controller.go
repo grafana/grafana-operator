@@ -370,13 +370,13 @@ func (r *GrafanaContactPointReconciler) SetupWithManager(ctx context.Context, mg
 
 	// Index the contact points by the Secret references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaContactPoint{}, secretIndexKey,
-		r.indexSecretSource()); err != nil {
+		r.secretIndexer()); err != nil {
 		return fmt.Errorf("failed setting secret index fields: %w", err)
 	}
 
 	// Index the contact points by the ConfigMap references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaContactPoint{}, configMapIndexKey,
-		r.indexConfigMapSource()); err != nil {
+		r.configMapIndexer()); err != nil {
 		return fmt.Errorf("failed setting configmap index fields: %w", err)
 	}
 
@@ -386,16 +386,16 @@ func (r *GrafanaContactPointReconciler) SetupWithManager(ctx context.Context, mg
 		)).
 		Watches(
 			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(secretIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(secretIndexKey)),
 		).
 		Watches(
 			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(configMapIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(configMapIndexKey)),
 		).
 		Complete(r)
 }
 
-func (r *GrafanaContactPointReconciler) indexSecretSource() func(o client.Object) []string {
+func (r *GrafanaContactPointReconciler) secretIndexer() func(o client.Object) []string {
 	return func(o client.Object) []string {
 		cr, ok := o.(*v1beta1.GrafanaContactPoint)
 		if !ok {
@@ -429,7 +429,7 @@ func (r *GrafanaContactPointReconciler) indexSecretSource() func(o client.Object
 	}
 }
 
-func (r *GrafanaContactPointReconciler) indexConfigMapSource() func(o client.Object) []string {
+func (r *GrafanaContactPointReconciler) configMapIndexer() func(o client.Object) []string {
 	return func(o client.Object) []string {
 		cr, ok := o.(*v1beta1.GrafanaContactPoint)
 		if !ok {
@@ -463,7 +463,7 @@ func (r *GrafanaContactPointReconciler) indexConfigMapSource() func(o client.Obj
 	}
 }
 
-func (r *GrafanaContactPointReconciler) requestsForChangeByField(indexKey string) handler.MapFunc {
+func (r *GrafanaContactPointReconciler) generateRequestsForRelatedCRs(indexKey string) handler.MapFunc {
 	return func(ctx context.Context, o client.Object) []reconcile.Request {
 		var list v1beta1.GrafanaContactPointList
 		if err := r.List(ctx, &list, client.MatchingFields{

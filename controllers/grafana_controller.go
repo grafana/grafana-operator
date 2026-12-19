@@ -348,12 +348,12 @@ func (r *GrafanaReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manag
 	)
 
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.Grafana{}, secretIndexKey,
-		r.indexSecretSource()); err != nil {
+		r.secretIndexer()); err != nil {
 		return fmt.Errorf("failed setting secret index fields: %w", err)
 	}
 
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.Grafana{}, configMapIndexKey,
-		r.indexConfigMapSource()); err != nil {
+		r.configMapIndexer()); err != nil {
 		return fmt.Errorf("failed setting configmap index fields: %w", err)
 	}
 
@@ -368,11 +368,11 @@ func (r *GrafanaReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manag
 		Owns(&networkingv1.Ingress{}, builder.WithPredicates(ignoreStatusUpdates())).
 		Watches(
 			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(secretIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(secretIndexKey)),
 		).
 		Watches(
 			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(configMapIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(configMapIndexKey)),
 		).
 		WithOptions(controller.Options{RateLimiter: defaultRateLimiter()})
 
@@ -468,7 +468,7 @@ func isImageSHA256(image string) bool {
 	return strings.Contains(image, "@sha256:")
 }
 
-func (r *GrafanaReconciler) indexSecretSource() func(client.Object) []string {
+func (r *GrafanaReconciler) secretIndexer() func(client.Object) []string {
 	return func(o client.Object) []string {
 		cr, ok := o.(*v1beta1.Grafana)
 		if !ok {
@@ -486,7 +486,7 @@ func (r *GrafanaReconciler) indexSecretSource() func(client.Object) []string {
 	}
 }
 
-func (r *GrafanaReconciler) indexConfigMapSource() func(client.Object) []string {
+func (r *GrafanaReconciler) configMapIndexer() func(client.Object) []string {
 	return func(o client.Object) []string {
 		cr, ok := o.(*v1beta1.Grafana)
 		if !ok {
@@ -504,7 +504,7 @@ func (r *GrafanaReconciler) indexConfigMapSource() func(client.Object) []string 
 	}
 }
 
-func (r *GrafanaReconciler) requestsForChangeByField(indexKey string) handler.MapFunc {
+func (r *GrafanaReconciler) generateRequestsForRelatedCRs(indexKey string) handler.MapFunc {
 	return func(ctx context.Context, o client.Object) []reconcile.Request {
 		var list v1beta1.GrafanaList
 		if err := r.List(ctx, &list, client.MatchingFields{

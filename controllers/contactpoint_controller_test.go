@@ -318,12 +318,12 @@ var _ = Describe("ContactPoint valuesFrom configurations", Ordered, func() {
 })
 
 func TestContactPointIndexing(t *testing.T) {
-	reconciler := &GrafanaContactPointReconciler{
+	r := &GrafanaContactPointReconciler{
 		Client: cl,
 	}
 
-	t.Run("indexSecretSource returns correct secret references", func(t *testing.T) {
-		cp := &v1beta1.GrafanaContactPoint{
+	t.Run("secretIndexer returns correct secret references", func(t *testing.T) {
+		cr := &v1beta1.GrafanaContactPoint{
 			Namespace: "test-namespace",
 			Name:      "test-contactpoint",
 			Spec: v1beta1.GrafanaContactPointSpec{
@@ -347,15 +347,15 @@ func TestContactPointIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := reconciler.indexSecretSource()
-		result := indexFunc(cp)
+		indexFunc := r.secretIndexer()
+		result := indexFunc(cr)
 
 		expected := []string{"test-namespace/secret1", "test-namespace/secret2"}
 		require.Equal(t, expected, result)
 	})
 
-	t.Run("indexConfigMapSource returns correct configmap references", func(t *testing.T) {
-		cp := &v1beta1.GrafanaContactPoint{
+	t.Run("configMapIndexer returns correct configmap references", func(t *testing.T) {
+		cr := &v1beta1.GrafanaContactPoint{
 			Namespace: "test-namespace",
 			Name:      "test-contactpoint",
 			Spec: v1beta1.GrafanaContactPointSpec{
@@ -379,15 +379,15 @@ func TestContactPointIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := reconciler.indexConfigMapSource()
-		result := indexFunc(cp)
+		indexFunc := r.configMapIndexer()
+		result := indexFunc(cr)
 
 		expected := []string{"test-namespace/configmap1", "test-namespace/configmap2"}
 		require.Equal(t, expected, result)
 	})
 
-	t.Run("indexSecretSource returns empty slice when no secret references", func(t *testing.T) {
-		cp := &v1beta1.GrafanaContactPoint{
+	t.Run("secretIndexer returns empty slice when no secret references", func(t *testing.T) {
+		cr := &v1beta1.GrafanaContactPoint{
 			Namespace: "test-namespace",
 			Name:      "test-contactpoint",
 			Spec: v1beta1.GrafanaContactPointSpec{
@@ -401,14 +401,14 @@ func TestContactPointIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := reconciler.indexSecretSource()
-		result := indexFunc(cp)
+		indexFunc := r.secretIndexer()
+		result := indexFunc(cr)
 
 		require.Empty(t, result)
 	})
 
-	t.Run("indexConfigMapSource returns empty slice when no configmap references", func(t *testing.T) {
-		cp := &v1beta1.GrafanaContactPoint{
+	t.Run("configMapIndexer returns empty slice when no configmap references", func(t *testing.T) {
+		cr := &v1beta1.GrafanaContactPoint{
 			Namespace: "test-namespace",
 			Name:      "test-contactpoint",
 			Spec: v1beta1.GrafanaContactPointSpec{
@@ -422,8 +422,8 @@ func TestContactPointIndexing(t *testing.T) {
 			},
 		}
 
-		indexFunc := reconciler.indexConfigMapSource()
-		result := indexFunc(cp)
+		indexFunc := r.configMapIndexer()
+		result := indexFunc(cr)
 
 		require.Empty(t, result)
 	})

@@ -429,8 +429,8 @@ func TestGrafanaAlertRuleGroupMatchesStateInGrafanaNormalizesEquivalentQueryMode
 	var remoteModel models.AlertRuleGroup
 	require.NoError(t, json.Unmarshal(remotePayloadBytes, &remoteModel))
 
-	reconciler := &GrafanaAlertRuleGroupReconciler{}
-	assert.True(t, reconciler.matchesStateInGrafana(true, &model, &provisioning.GetAlertRuleGroupOK{
+	r := &GrafanaAlertRuleGroupReconciler{}
+	assert.True(t, r.matchesStateInGrafana(true, &model, &provisioning.GetAlertRuleGroupOK{
 		Payload: &remoteModel,
 	}))
 }
