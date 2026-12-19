@@ -466,7 +466,7 @@ func main() { //nolint:gocyclo
 		Scheme:   mgr.GetScheme(),
 		Cfg:      ctrlCfg,
 		Recorder: mgr.GetEventRecorder("GrafanaManifest"),
-	}).SetupWithManager(mgr); err != nil {
+	}).SetupWithManager(ctx, mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "GrafanaManifest")
 		os.Exit(1)
 	}

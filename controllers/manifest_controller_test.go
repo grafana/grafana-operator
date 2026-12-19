@@ -1,6 +1,8 @@
 package controllers
 
 import (
+	"testing"
+
 	"github.com/grafana/grafana-openapi-client-go/client/playlists"
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 	grafanaclient "github.com/grafana/grafana-operator/v5/controllers/client"
@@ -143,3 +145,69 @@ var _ = Describe("Manifest reconciler", func() {
 		require.NoError(t, err)
 	})
 })
+
+func TestGrafanaManifestConfigMapIndexer(t *testing.T) {
+	r := &GrafanaManifestReconciler{
+		Client: cl,
+	}
+
+	cr := &v1beta1.GrafanaManifest{
+		Namespace: "test-namespace",
+		Name:      "test-manifest",
+		Spec: v1beta1.GrafanaManifestSpec{
+			Patch: &v1beta1.Patch{
+				Env: []v1beta1.PatchEnvVar{
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
+						},
+					},
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret1", "key1"),
+						},
+					},
+				},
+			},
+		},
+	}
+
+	indexFunc := r.configMapIndexer()
+	got := indexFunc(cr)
+
+	want := []string{"test-namespace/cm1"}
+	require.Equal(t, want, got)
+}
+
+func TestGrafanaManifestSecretIndexer(t *testing.T) {
+	r := &GrafanaManifestReconciler{
+		Client: cl,
+	}
+
+	cr := &v1beta1.GrafanaManifest{
+		Namespace: "test-namespace",
+		Name:      "test-manifest",
+		Spec: v1beta1.GrafanaManifestSpec{
+			Patch: &v1beta1.Patch{
+				Env: []v1beta1.PatchEnvVar{
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
+						},
+					},
+					{
+						ValueFrom: v1beta1.PatchValueFromSource{
+							SecretKeyRef: tk8s.GetSecretKeySelector(t, "secret1", "key1"),
+						},
+					},
+				},
+			},
+		},
+	}
+
+	indexFunc := r.secretIndexer()
+	got := indexFunc(cr)
+
+	want := []string{"test-namespace/secret1"}
+	require.Equal(t, want, got)
+}

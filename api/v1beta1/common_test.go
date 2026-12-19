@@ -6,9 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/grafana/grafana-operator/v5/pkg/tk8s"
 	. "github.com/onsi/ginkgo/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -116,6 +118,182 @@ var _ = Describe("GrafanaCommonSpec#AllowCrossNamespaceImport Validation rule te
 		})
 	})
 })
+
+func TestPatchGetConfigMapRefs(t *testing.T) {
+	const namespace = "test"
+
+	tests := []struct {
+		name    string
+		keyRefs []*corev1.ConfigMapKeySelector
+		want    []string
+	}{
+		{
+			name: "nil ref",
+			keyRefs: []*corev1.ConfigMapKeySelector{
+				nil,
+			},
+			want: []string{},
+		},
+		{
+			name: "single configMap",
+			keyRefs: []*corev1.ConfigMapKeySelector{
+				tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
+			},
+			want: []string{
+				fmt.Sprintf("%s/%s", namespace, "cm1"),
+			},
+		},
+		{
+			name: "multiple configMaps",
+			keyRefs: []*corev1.ConfigMapKeySelector{
+				tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
+				tk8s.GetConfigMapKeySelector(t, "cm2", "key2"),
+			},
+			want: []string{
+				fmt.Sprintf("%s/%s", namespace, "cm1"),
+				fmt.Sprintf("%s/%s", namespace, "cm2"),
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := []PatchEnvVar{}
+
+			for _, keyRef := range tt.keyRefs {
+				e := PatchEnvVar{
+					ValueFrom: PatchValueFromSource{
+						ConfigMapKeyRef: keyRef,
+					},
+				}
+
+				env = append(env, e)
+			}
+
+			p := Patch{
+				Env: env,
+			}
+
+			got := p.GetConfigMapRefs(namespace)
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+
+	t.Run("secret references are ignored", func(t *testing.T) {
+		env := []PatchEnvVar{
+			{
+				ValueFrom: PatchValueFromSource{
+					ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
+				},
+			},
+			{
+				ValueFrom: PatchValueFromSource{
+					SecretKeyRef: tk8s.GetSecretKeySelector(t, "sec1", "key1"),
+				},
+			},
+		}
+
+		p := Patch{
+			Env: env,
+		}
+
+		want := []string{
+			fmt.Sprintf("%s/%s", namespace, "cm1"),
+		}
+		got := p.GetConfigMapRefs(namespace)
+
+		assert.Equal(t, want, got)
+	})
+}
+
+func TestPatchGetSecretRefs(t *testing.T) {
+	const namespace = "test"
+
+	tests := []struct {
+		name    string
+		keyRefs []*corev1.SecretKeySelector
+		want    []string
+	}{
+		{
+			name: "nil ref",
+			keyRefs: []*corev1.SecretKeySelector{
+				nil,
+			},
+			want: []string{},
+		},
+		{
+			name: "single secret",
+			keyRefs: []*corev1.SecretKeySelector{
+				tk8s.GetSecretKeySelector(t, "sec1", "key1"),
+			},
+			want: []string{
+				fmt.Sprintf("%s/%s", namespace, "sec1"),
+			},
+		},
+		{
+			name: "multiple secrets",
+			keyRefs: []*corev1.SecretKeySelector{
+				tk8s.GetSecretKeySelector(t, "sec1", "key1"),
+				tk8s.GetSecretKeySelector(t, "sec2", "key2"),
+			},
+			want: []string{
+				fmt.Sprintf("%s/%s", namespace, "sec1"),
+				fmt.Sprintf("%s/%s", namespace, "sec2"),
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := []PatchEnvVar{}
+
+			for _, keyRef := range tt.keyRefs {
+				e := PatchEnvVar{
+					ValueFrom: PatchValueFromSource{
+						SecretKeyRef: keyRef,
+					},
+				}
+
+				env = append(env, e)
+			}
+
+			p := Patch{
+				Env: env,
+			}
+
+			got := p.GetSecretRefs(namespace)
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+
+	t.Run("configMap references are ignored", func(t *testing.T) {
+		env := []PatchEnvVar{
+			{
+				ValueFrom: PatchValueFromSource{
+					ConfigMapKeyRef: tk8s.GetConfigMapKeySelector(t, "cm1", "key1"),
+				},
+			},
+			{
+				ValueFrom: PatchValueFromSource{
+					SecretKeyRef: tk8s.GetSecretKeySelector(t, "sec1", "key1"),
+				},
+			},
+		}
+
+		p := Patch{
+			Env: env,
+		}
+
+		want := []string{
+			fmt.Sprintf("%s/%s", namespace, "sec1"),
+		}
+		got := p.GetSecretRefs(namespace)
+
+		assert.Equal(t, want, got)
+	})
+}
 
 func TestGetPluginConfigMapKey(t *testing.T) {
 	longName := strings.Repeat("a", 100)

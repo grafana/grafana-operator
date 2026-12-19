@@ -17,6 +17,42 @@ type Patch struct {
 	Env []PatchEnvVar `json:"env,omitempty"`
 }
 
+func (p *Patch) GetConfigMapRefs(namespace string) []string {
+	if p == nil {
+		return []string{}
+	}
+
+	refs := []string{}
+
+	for _, e := range p.Env {
+		v := e.ValueFrom.ConfigMapKeyRef
+		if v != nil {
+			ref := fmt.Sprintf("%s/%s", namespace, v.Name)
+			refs = append(refs, ref)
+		}
+	}
+
+	return refs
+}
+
+func (p *Patch) GetSecretRefs(namespace string) []string {
+	if p == nil {
+		return []string{}
+	}
+
+	refs := []string{}
+
+	for _, e := range p.Env {
+		v := e.ValueFrom.SecretKeyRef
+		if v != nil {
+			ref := fmt.Sprintf("%s/%s", namespace, v.Name)
+			refs = append(refs, ref)
+		}
+	}
+
+	return refs
+}
+
 type PatchEnvVar struct {
 	Name      string               `json:"name"`
 	ValueFrom PatchValueFromSource `json:"valueFrom"`
