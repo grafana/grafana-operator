@@ -135,12 +135,12 @@ var _ = Describe("Folder reconciler", func() {
 		}
 
 		req := tk8s.GetRequest(t, folder)
-		reconciler := &GrafanaFolderReconciler{Client: cl, Scheme: cl.Scheme()}
+		r := &GrafanaFolderReconciler{Client: cl, Scheme: cl.Scheme()}
 
 		err = cl.Create(testCtx, folder)
 		require.NoError(t, err)
 
-		_, err = reconciler.Reconcile(testCtx, req)
+		_, err = r.Reconcile(testCtx, req)
 		require.NoError(t, err)
 
 		err = cl.Get(testCtx, req.NamespacedName, folder)

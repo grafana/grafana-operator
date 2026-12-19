@@ -844,7 +844,7 @@ func (r *GrafanaDashboardReconciler) SetupWithManager(ctx context.Context, mgr c
 
 	// Index the dashboards by the ConfigMap references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaDashboard{}, configMapIndexKey,
-		r.indexConfigMapSource()); err != nil {
+		r.configMapIndexer()); err != nil {
 		return fmt.Errorf("failed setting index fields: %w", err)
 	}
 
@@ -854,12 +854,12 @@ func (r *GrafanaDashboardReconciler) SetupWithManager(ctx context.Context, mgr c
 		)).
 		Watches(
 			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(configMapIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(configMapIndexKey)),
 		).
 		Complete(r)
 }
 
-func (r *GrafanaDashboardReconciler) indexConfigMapSource() func(o client.Object) []string {
+func (r *GrafanaDashboardReconciler) configMapIndexer() func(o client.Object) []string {
 	return func(o client.Object) []string {
 		dashboard, ok := o.(*v1beta1.GrafanaDashboard)
 		if !ok {
@@ -874,7 +874,7 @@ func (r *GrafanaDashboardReconciler) indexConfigMapSource() func(o client.Object
 	}
 }
 
-func (r *GrafanaDashboardReconciler) requestsForChangeByField(indexKey string) handler.MapFunc {
+func (r *GrafanaDashboardReconciler) generateRequestsForRelatedCRs(indexKey string) handler.MapFunc {
 	return func(ctx context.Context, o client.Object) []reconcile.Request {
 		var list v1beta1.GrafanaDashboardList
 		if err := r.List(ctx, &list, client.MatchingFields{

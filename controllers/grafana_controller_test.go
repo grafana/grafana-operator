@@ -58,9 +58,9 @@ func TestRemoveMissingCRs(t *testing.T) {
 }
 
 func TestGrafanaIndexing(t *testing.T) {
-	reconciler := &GrafanaReconciler{}
+	r := &GrafanaReconciler{}
 
-	t.Run("indexSecretSource returns secrets from container env secretKeyRef", func(t *testing.T) {
+	t.Run("secretIndexer returns secrets from container env secretKeyRef", func(t *testing.T) {
 		containers := []corev1.Container{
 			{
 				Env: []corev1.EnvVar{
@@ -77,14 +77,14 @@ func TestGrafanaIndexing(t *testing.T) {
 		}
 		cr.Spec.SetContainers(containers)
 
-		indexFunc := reconciler.indexSecretSource()
+		indexFunc := r.secretIndexer()
 		result := indexFunc(cr)
 
 		expected := []string{"test-namespace/db-secret"}
 		require.Equal(t, expected, result)
 	})
 
-	t.Run("indexSecretSource returns secrets from container envFrom secretRef", func(t *testing.T) {
+	t.Run("secretIndexer returns secrets from container envFrom secretRef", func(t *testing.T) {
 		containers := []corev1.Container{
 			{
 				EnvFrom: []corev1.EnvFromSource{
@@ -102,14 +102,14 @@ func TestGrafanaIndexing(t *testing.T) {
 
 		cr.Spec.SetContainers(containers)
 
-		indexFunc := reconciler.indexSecretSource()
+		indexFunc := r.secretIndexer()
 		result := indexFunc(cr)
 
 		expected := []string{"test-namespace/bulk-secret"}
 		require.Equal(t, expected, result)
 	})
 
-	t.Run("indexSecretSource returns empty slice when no secret references", func(t *testing.T) {
+	t.Run("secretIndexer returns empty slice when no secret references", func(t *testing.T) {
 		containers := []corev1.Container{
 			{
 				EnvFrom: []corev1.EnvFromSource{
@@ -127,13 +127,13 @@ func TestGrafanaIndexing(t *testing.T) {
 
 		cr.Spec.SetContainers(containers)
 
-		indexFunc := reconciler.indexSecretSource()
+		indexFunc := r.secretIndexer()
 		result := indexFunc(cr)
 
 		require.Empty(t, result)
 	})
 
-	t.Run("indexConfigMapSource returns configmaps from container env configMapKeyRef", func(t *testing.T) {
+	t.Run("configMapIndexer returns configmaps from container env configMapKeyRef", func(t *testing.T) {
 		containers := []corev1.Container{
 			{
 				Env: []corev1.EnvVar{
@@ -151,14 +151,14 @@ func TestGrafanaIndexing(t *testing.T) {
 
 		cr.Spec.SetContainers(containers)
 
-		indexFunc := reconciler.indexConfigMapSource()
+		indexFunc := r.configMapIndexer()
 		result := indexFunc(cr)
 
 		expected := []string{"test-namespace/app-config"}
 		require.Equal(t, expected, result)
 	})
 
-	t.Run("indexConfigMapSource returns configmaps from container envFrom configMapRef", func(t *testing.T) {
+	t.Run("configMapIndexer returns configmaps from container envFrom configMapRef", func(t *testing.T) {
 		containers := []corev1.Container{
 			{
 				EnvFrom: []corev1.EnvFromSource{
@@ -176,14 +176,14 @@ func TestGrafanaIndexing(t *testing.T) {
 
 		cr.Spec.SetContainers(containers)
 
-		indexFunc := reconciler.indexConfigMapSource()
+		indexFunc := r.configMapIndexer()
 		result := indexFunc(cr)
 
 		expected := []string{"test-namespace/bulk-cm"}
 		require.Equal(t, expected, result)
 	})
 
-	t.Run("indexConfigMapSource returns configmaps from volume configMap reference", func(t *testing.T) {
+	t.Run("configMapIndexer returns configmaps from volume configMap reference", func(t *testing.T) {
 		volumes := []corev1.Volume{
 			{
 				VolumeSource: tk8s.GetVolumeConfigMapSource(t, "vol-cm"),
@@ -197,14 +197,14 @@ func TestGrafanaIndexing(t *testing.T) {
 
 		cr.Spec.SetVolumes(volumes)
 
-		indexFunc := reconciler.indexConfigMapSource()
+		indexFunc := r.configMapIndexer()
 		result := indexFunc(cr)
 
 		expected := []string{"test-namespace/vol-cm"}
 		require.Equal(t, expected, result)
 	})
 
-	t.Run("indexConfigMapSource returns empty slice when no configmap references", func(t *testing.T) {
+	t.Run("configMapIndexer returns empty slice when no configmap references", func(t *testing.T) {
 		containers := []corev1.Container{
 			{
 				EnvFrom: []corev1.EnvFromSource{
@@ -222,7 +222,7 @@ func TestGrafanaIndexing(t *testing.T) {
 
 		cr.Spec.SetContainers(containers)
 
-		indexFunc := reconciler.indexConfigMapSource()
+		indexFunc := r.configMapIndexer()
 		result := indexFunc(cr)
 
 		require.Empty(t, result)
@@ -263,11 +263,11 @@ func TestGrafanaIndexing(t *testing.T) {
 		cr.Spec.SetContainers(containers)
 		cr.Spec.SetInitContainers(initContainers)
 
-		secretIndexFunc := reconciler.indexSecretSource()
+		secretIndexFunc := r.secretIndexer()
 		secretResult := secretIndexFunc(cr)
 		assert.Equal(t, []string{"test-namespace/secret1", "test-namespace/secret2"}, secretResult)
 
-		cmIndexFunc := reconciler.indexConfigMapSource()
+		cmIndexFunc := r.configMapIndexer()
 		cmResult := cmIndexFunc(cr)
 		assert.Equal(t, []string{"test-namespace/cm1", "test-namespace/cm2"}, cmResult)
 	})

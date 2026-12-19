@@ -315,7 +315,7 @@ func (r *GrafanaLibraryPanelReconciler) SetupWithManager(ctx context.Context, mg
 
 	// Index the library panels by the ConfigMap references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaLibraryPanel{}, configMapIndexKey,
-		r.indexConfigMapSource()); err != nil {
+		r.configMapIndexer()); err != nil {
 		return fmt.Errorf("failed setting index fields: %w", err)
 	}
 
@@ -325,12 +325,12 @@ func (r *GrafanaLibraryPanelReconciler) SetupWithManager(ctx context.Context, mg
 		)).
 		Watches(
 			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.requestsForChangeByField(configMapIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(configMapIndexKey)),
 		).
 		Complete(r)
 }
 
-func (r *GrafanaLibraryPanelReconciler) indexConfigMapSource() func(o client.Object) []string {
+func (r *GrafanaLibraryPanelReconciler) configMapIndexer() func(o client.Object) []string {
 	return func(o client.Object) []string {
 		cr, ok := o.(*v1beta1.GrafanaLibraryPanel)
 		if !ok {
@@ -345,7 +345,7 @@ func (r *GrafanaLibraryPanelReconciler) indexConfigMapSource() func(o client.Obj
 	}
 }
 
-func (r *GrafanaLibraryPanelReconciler) requestsForChangeByField(indexKey string) handler.MapFunc {
+func (r *GrafanaLibraryPanelReconciler) generateRequestsForRelatedCRs(indexKey string) handler.MapFunc {
 	return func(ctx context.Context, o client.Object) []reconcile.Request {
 		var list v1beta1.GrafanaLibraryPanelList
 		if err := r.List(ctx, &list, client.MatchingFields{
