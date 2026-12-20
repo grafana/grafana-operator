@@ -189,21 +189,18 @@ func (r *PartialRoute) isSelectorNotMutuallyExclusive() bool {
 	return r.RouteSelector != nil && len(r.Routes) > 0
 }
 
-// IsRouteSelectorMutuallyExclusive returns true when the route and all its sub-routes
+// IsSelectorNotMutuallyExclusive returns true when the route and all its sub-routes
 // satisfy the constraint of routes and routeSelector being mutually exclusive
-func (r *PartialRoute) IsRouteSelectorMutuallyExclusive() bool {
+func (r *PartialRoute) IsSelectorNotMutuallyExclusive() bool {
 	if r.isSelectorNotMutuallyExclusive() {
-		return false
+		return true
 	}
 
-	// Recursively check all child routes
-	for _, childRoute := range r.Routes {
-		if !childRoute.IsRouteSelectorMutuallyExclusive() {
-			return false
-		}
-	}
+	isFound := slices.ContainsFunc(r.Routes, func(route *Route) bool {
+		return route.IsSelectorNotMutuallyExclusive()
+	})
 
-	return true
+	return isFound
 }
 
 // HasRouteSelector checks if the given Route or any of its nested Routes has a RouteSelector

@@ -110,7 +110,7 @@ func (r *GrafanaNotificationPolicyReconciler) Reconcile(ctx context.Context, req
 	removeSuspended(&cr.Status.Conditions)
 
 	// check if spec is valid
-	if !cr.Spec.Route.IsRouteSelectorMutuallyExclusive() {
+	if cr.Spec.Route.IsSelectorNotMutuallyExclusive() {
 		setInvalidSpecMutuallyExclusive(&cr.Status.Conditions, cr.Generation)
 		meta.RemoveStatusCondition(&cr.Status.Conditions, conditionNotificationPolicySynchronized)
 		log.Error(ErrConflictRouteSelectorAndRoute, LogMsgInvalidRouteSpec)
@@ -387,7 +387,7 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 			}()
 
 			// check if notification policy route is valid
-			if !npr.Spec.PartialRoute.IsRouteSelectorMutuallyExclusive() {
+			if npr.Spec.PartialRoute.IsSelectorNotMutuallyExclusive() {
 				setInvalidSpecMutuallyExclusive(&npr.Status.Conditions, npr.Generation)
 				return nil
 			}
