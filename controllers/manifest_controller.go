@@ -253,11 +253,6 @@ func (r *GrafanaManifestReconciler) reconcileWithInstance(ctx context.Context, i
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *GrafanaManifestReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	const (
-		secretIndexKey    string = ".metadata.secret"
-		configMapIndexKey string = ".metadata.configMap"
-	)
-
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaManifest{}, secretIndexKey,
 		r.secretIndexer()); err != nil {
 		return fmt.Errorf("failed setting secret index fields: %w", err)

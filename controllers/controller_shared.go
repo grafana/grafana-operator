@@ -59,6 +59,10 @@ const (
 	// Finalizer
 	grafanaFinalizer = "operator.grafana.com/finalizer"
 
+	// Index keys for references resources
+	configMapIndexKey = ".metadata.configMap"
+	secretIndexKey    = ".metadata.secret"
+
 	// Log messages
 	LogMsgNoMatchingInstances = "instanceSelector found no matching Grafana instances"
 	LogMsgGettingCR           = "failed to get CR from API Server"
@@ -547,7 +551,8 @@ func removeFinalizer(ctx context.Context, cl client.Client, cr client.Object) er
 	// Here, we use a JSONPatch to avoid accidental attempts to re-add finalizers (owned by other controllers)
 	// due to stale controller-runtime's cache. - Such attempts would be refused by the API server (no new finalizers
 	// can be added if the object is being deleted).
-	patch := fmt.Sprintf(`[
+	patch := fmt.Sprintf(
+		`[
 		{"op":"test","path":"/metadata/finalizers/%d","value":"%s"},
 		{"op":"remove","path":"/metadata/finalizers/%d"}
 		]`, idx, grafanaFinalizer, idx,

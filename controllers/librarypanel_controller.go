@@ -309,10 +309,6 @@ func (r *GrafanaLibraryPanelReconciler) finalize(ctx context.Context, cr *v1beta
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *GrafanaLibraryPanelReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	const (
-		configMapIndexKey string = ".metadata.configMap"
-	)
-
 	// Index the library panels by the ConfigMap references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaLibraryPanel{}, configMapIndexKey,
 		r.configMapIndexer()); err != nil {
@@ -325,7 +321,9 @@ func (r *GrafanaLibraryPanelReconciler) SetupWithManager(ctx context.Context, mg
 		)).
 		Watches(
 			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(configMapIndexKey)),
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(configMapIndexKey),
+			),
 		).
 		Complete(r)
 }

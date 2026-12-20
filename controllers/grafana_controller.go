@@ -342,11 +342,6 @@ func (r *GrafanaReconciler) syncStatuses(ctx context.Context) error {
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *GrafanaReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	const (
-		secretIndexKey    string = ".metadata.secret"
-		configMapIndexKey string = ".metadata.configMap"
-	)
-
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.Grafana{}, secretIndexKey,
 		r.secretIndexer()); err != nil {
 		return fmt.Errorf("failed setting secret index fields: %w", err)
@@ -367,12 +362,16 @@ func (r *GrafanaReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manag
 		Owns(&corev1.Service{}, builder.WithPredicates(ignoreStatusUpdates())).
 		Owns(&networkingv1.Ingress{}, builder.WithPredicates(ignoreStatusUpdates())).
 		Watches(
-			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(secretIndexKey)),
+			&corev1.ConfigMap{},
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(configMapIndexKey),
+			),
 		).
 		Watches(
-			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(configMapIndexKey)),
+			&corev1.Secret{},
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(secretIndexKey),
+			),
 		).
 		WithOptions(controller.Options{RateLimiter: defaultRateLimiter()})
 

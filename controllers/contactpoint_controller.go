@@ -363,11 +363,6 @@ func (r *GrafanaContactPointReconciler) finalize(ctx context.Context, cr *v1beta
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *GrafanaContactPointReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	const (
-		secretIndexKey    string = ".metadata.secret"
-		configMapIndexKey string = ".metadata.configMap"
-	)
-
 	// Index the contact points by the Secret references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaContactPoint{}, secretIndexKey,
 		r.secretIndexer()); err != nil {
@@ -385,12 +380,16 @@ func (r *GrafanaContactPointReconciler) SetupWithManager(ctx context.Context, mg
 			ignoreStatusUpdates(),
 		)).
 		Watches(
-			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(secretIndexKey)),
+			&corev1.ConfigMap{},
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(configMapIndexKey),
+			),
 		).
 		Watches(
-			&corev1.ConfigMap{},
-			handler.EnqueueRequestsFromMapFunc(r.generateRequestsForRelatedCRs(configMapIndexKey)),
+			&corev1.Secret{},
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(secretIndexKey),
+			),
 		).
 		Complete(r)
 }
