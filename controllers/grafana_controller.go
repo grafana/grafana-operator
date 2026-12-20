@@ -362,15 +362,15 @@ func (r *GrafanaReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manag
 		Owns(&corev1.Service{}, builder.WithPredicates(ignoreStatusUpdates())).
 		Owns(&networkingv1.Ingress{}, builder.WithPredicates(ignoreStatusUpdates())).
 		Watches(
-			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(
-				r.generateRequestsForRelatedCRs(secretIndexKey),
-			),
-		).
-		Watches(
 			&corev1.ConfigMap{},
 			handler.EnqueueRequestsFromMapFunc(
 				r.generateRequestsForRelatedCRs(configMapIndexKey),
+			),
+		).
+		Watches(
+			&corev1.Secret{},
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(secretIndexKey),
 			),
 		).
 		WithOptions(controller.Options{RateLimiter: defaultRateLimiter()})

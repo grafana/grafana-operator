@@ -410,15 +410,15 @@ func (r *GrafanaDatasourceReconciler) SetupWithManager(ctx context.Context, mgr 
 			ignoreStatusUpdates(),
 		)).
 		Watches(
-			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(
-				r.generateRequestsForRelatedCRs(secretIndexKey),
-			),
-		).
-		Watches(
 			&corev1.ConfigMap{},
 			handler.EnqueueRequestsFromMapFunc(
 				r.generateRequestsForRelatedCRs(configMapIndexKey),
+			),
+		).
+		Watches(
+			&corev1.Secret{},
+			handler.EnqueueRequestsFromMapFunc(
+				r.generateRequestsForRelatedCRs(secretIndexKey),
 			),
 		).
 		Complete(r)
