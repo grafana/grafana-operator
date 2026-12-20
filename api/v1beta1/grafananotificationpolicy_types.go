@@ -18,6 +18,7 @@ package v1beta1
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/grafana/grafana-openapi-client-go/models"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -211,13 +212,11 @@ func (r *PartialRoute) HasRouteSelector() bool {
 		return true
 	}
 
-	for _, nestedRoute := range r.Routes {
-		if nestedRoute.HasRouteSelector() {
-			return true
-		}
-	}
+	isFound := slices.ContainsFunc(r.Routes, func(route *Route) bool {
+		return route.HasRouteSelector()
+	})
 
-	return false
+	return isFound
 }
 
 // GrafanaNotificationPolicyStatus defines the observed state of GrafanaNotificationPolicy
