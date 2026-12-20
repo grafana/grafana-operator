@@ -183,16 +183,16 @@ func (r *TopLevelRoute) ToModelRoute() *models.Route {
 	return out
 }
 
-// selectorMutuallyExclusive checks if a single route satisfies the mutual exclusivity constraint
+// isSelectorNotMutuallyExclusive checks if a single route satisfies the mutual exclusivity constraint
 // for checking the entire route including nested routes, use IsRouteSelectorMutuallyExclusive
-func (r *PartialRoute) selectorMutuallyExclusive() bool {
-	return !(r.RouteSelector != nil && len(r.Routes) > 0) //nolint:staticcheck
+func (r *PartialRoute) isSelectorNotMutuallyExclusive() bool {
+	return r.RouteSelector != nil && len(r.Routes) > 0
 }
 
 // IsRouteSelectorMutuallyExclusive returns true when the route and all its sub-routes
 // satisfy the constraint of routes and routeSelector being mutually exclusive
 func (r *PartialRoute) IsRouteSelectorMutuallyExclusive() bool {
-	if !r.selectorMutuallyExclusive() {
+	if r.isSelectorNotMutuallyExclusive() {
 		return false
 	}
 
