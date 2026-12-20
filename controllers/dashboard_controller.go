@@ -838,10 +838,6 @@ func (r *GrafanaDashboardReconciler) DeleteFolderIfEmpty(gClient *genapi.Grafana
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *GrafanaDashboardReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	const (
-		configMapIndexKey string = ".metadata.configMap"
-	)
-
 	// Index the dashboards by the ConfigMap references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaDashboard{}, configMapIndexKey,
 		r.configMapIndexer()); err != nil {

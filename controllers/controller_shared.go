@@ -59,6 +59,10 @@ const (
 	// Finalizer
 	grafanaFinalizer = "operator.grafana.com/finalizer"
 
+	// Index keys for references resources
+	configMapIndexKey = ".metadata.configMap"
+	secretIndexKey    = ".metadata.secret"
+
 	// Log messages
 	LogMsgNoMatchingInstances = "instanceSelector found no matching Grafana instances"
 	LogMsgGettingCR           = "failed to get CR from API Server"

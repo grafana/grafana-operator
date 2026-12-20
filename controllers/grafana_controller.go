@@ -342,11 +342,6 @@ func (r *GrafanaReconciler) syncStatuses(ctx context.Context) error {
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *GrafanaReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	const (
-		secretIndexKey    string = ".metadata.secret"
-		configMapIndexKey string = ".metadata.configMap"
-	)
-
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.Grafana{}, secretIndexKey,
 		r.secretIndexer()); err != nil {
 		return fmt.Errorf("failed setting secret index fields: %w", err)

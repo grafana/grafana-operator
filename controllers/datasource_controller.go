@@ -393,11 +393,6 @@ func (r *GrafanaDatasourceReconciler) Exists(gClient *genapi.GrafanaHTTPAPI, uid
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *GrafanaDatasourceReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	const (
-		secretIndexKey    string = ".metadata.secret"
-		configMapIndexKey string = ".metadata.configMap"
-	)
-
 	// Index the datasources by the Secret references they (may) point at.
 	if err := mgr.GetCache().IndexField(ctx, &v1beta1.GrafanaDatasource{}, secretIndexKey,
 		r.secretIndexer()); err != nil {
