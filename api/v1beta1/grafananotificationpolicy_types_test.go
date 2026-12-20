@@ -159,21 +159,21 @@ var _ = Describe("NotificationPolicy type", func() {
 
 func TestIsRouteSelectorMutuallyExclusive(t *testing.T) {
 	tests := []struct {
-		name     string
-		route    *PartialRoute
-		expected bool
+		name  string
+		route *PartialRoute
+		want  bool
 	}{
 		{
-			name:     "Empty route",
-			route:    &PartialRoute{},
-			expected: true,
+			name:  "Empty route",
+			route: &PartialRoute{},
+			want:  true,
 		},
 		{
 			name: "Route with only RouteSelector",
 			route: &PartialRoute{
 				RouteSelector: &metav1.LabelSelector{},
 			},
-			expected: true,
+			want: true,
 		},
 		{
 			name: "Route with only sub-routes",
@@ -183,7 +183,7 @@ func TestIsRouteSelectorMutuallyExclusive(t *testing.T) {
 					{},
 				},
 			},
-			expected: true,
+			want: true,
 		},
 		{
 			name: "Route with both RouteSelector and sub-routes",
@@ -193,7 +193,7 @@ func TestIsRouteSelectorMutuallyExclusive(t *testing.T) {
 					{},
 				},
 			},
-			expected: false,
+			want: false,
 		},
 		{
 			name: "Nested routes with mutual exclusivity",
@@ -209,7 +209,7 @@ func TestIsRouteSelectorMutuallyExclusive(t *testing.T) {
 					},
 				},
 			},
-			expected: true,
+			want: true,
 		},
 		{
 			name: "Nested routes without mutual exclusivity",
@@ -223,16 +223,15 @@ func TestIsRouteSelectorMutuallyExclusive(t *testing.T) {
 					},
 				},
 			},
-			expected: false,
+			want: false,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := tt.route.IsRouteSelectorMutuallyExclusive()
-			if result != tt.expected {
-				t.Errorf("IsRouteSelectorMutuallyExclusive() = %v, want %v", result, tt.expected)
-			}
+			got := tt.route.IsRouteSelectorMutuallyExclusive()
+
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
