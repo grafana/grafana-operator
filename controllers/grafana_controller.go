@@ -513,11 +513,11 @@ func (r *GrafanaReconciler) generateRequestsForRelatedCRs(indexKey string) handl
 			return nil
 		}
 
-		var reqs []reconcile.Request
-		for _, gr := range list.Items {
+		reqs := make([]reconcile.Request, 0, len(list.Items))
+		for _, cr := range list.Items {
 			reqs = append(reqs, reconcile.Request{
-				Namespace: gr.Namespace,
-				Name:      gr.Name,
+				Namespace: cr.Namespace,
+				Name:      cr.Name,
 			})
 		}
 

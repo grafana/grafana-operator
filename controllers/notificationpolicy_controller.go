@@ -210,11 +210,10 @@ func (r *GrafanaNotificationPolicyReconciler) Reconcile(ctx context.Context, req
 // it ensures that there are no reference loops when discovering routes via labelSelectors
 
 func assembleNotificationPolicyRoutes(ctx context.Context, cl client.Client, cr *v1beta1.GrafanaNotificationPolicy) ([]*v1beta1.GrafanaNotificationPolicyRoute, error) {
-	var namespace *string
+	namespaceSelector := cr.GetObjectMeta().GetNamespace()
 
-	if !cr.AllowCrossNamespace() {
-		ns := cr.GetObjectMeta().GetNamespace()
-		namespace = &ns
+	if cr.AllowCrossNamespace() {
+		namespaceSelector = ""
 	}
 
 	mergedRoutes := []*v1beta1.GrafanaNotificationPolicyRoute{}
@@ -231,7 +230,7 @@ func assembleNotificationPolicyRoutes(ctx context.Context, cl client.Client, cr 
 
 	assembleRoute = func(route *v1beta1.PartialRoute) error {
 		if route.RouteSelector != nil {
-			routes, err := getMatchingNotificationPolicyRoutes(ctx, cl, route.RouteSelector, namespace)
+			routes, err := getMatchingNotificationPolicyRoutes(ctx, cl, route.RouteSelector, namespaceSelector)
 			if err != nil {
 				return fmt.Errorf("failed to get matching routes: %w", err)
 			}
@@ -355,28 +354,28 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 		Watches(&v1beta1.GrafanaContactPoint{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
 			log := logf.FromContext(ctx).WithName("GrafanaNotificationPolicyReconciler")
 			// resync all notification policies for now. Can be optimized by comparing instance selectors
-			nps := &v1beta1.GrafanaNotificationPolicyList{}
-			if err := r.List(ctx, nps); err != nil {
+			list := &v1beta1.GrafanaNotificationPolicyList{}
+			if err := r.List(ctx, list); err != nil {
 				log.Error(err, "failed to fetch notification policies for watch mapping")
 				return nil
 			}
 
-			requests := make([]reconcile.Request, len(nps.Items))
-			for i, np := range nps.Items {
-				requests[i] = reconcile.Request{
-					Name:      np.Name,
-					Namespace: np.Namespace,
-				}
+			reqs := make([]reconcile.Request, 0, len(list.Items))
+			for _, cr := range list.Items {
+				reqs = append(reqs, reconcile.Request{
+					Namespace: cr.Namespace,
+					Name:      cr.Name,
+				})
 			}
 
-			return requests
+			return reqs
 		})).
 		Watches(&v1beta1.GrafanaNotificationPolicyRoute{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
 			log := logf.FromContext(ctx).WithName("GrafanaNotificationPolicyReconciler")
 
 			npr, ok := o.(*v1beta1.GrafanaNotificationPolicyRoute)
 			if !ok {
-				log.Error(fmt.Errorf("expected object to be NotificationPolicyRoute"), "skipping resource")
+				panic(fmt.Sprintf("Expected a GrafanaNotificationPolicyRoute, got %T", o))
 			}
 
 			defer func() {
@@ -395,15 +394,15 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 			removeInvalidSpec(&npr.Status.Conditions)
 
 			// resync all notification policies that have a routeSelector that matches the routes labels
-			npList := &v1beta1.GrafanaNotificationPolicyList{}
-			if err := r.List(ctx, npList); err != nil {
+			list := &v1beta1.GrafanaNotificationPolicyList{}
+			if err := r.List(ctx, list); err != nil {
 				log.Error(err, "failed to fetch notification policies for watch mapping")
 				return nil
 			}
 
-			requests := []reconcile.Request{}
+			reqs := []reconcile.Request{}
 
-			for _, np := range npList.Items {
+			for _, np := range list.Items {
 				if !np.Spec.Route.HasRouteSelector() {
 					continue
 				}
@@ -412,14 +411,14 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 					continue
 				}
 
-				requests = append(requests,
+				reqs = append(reqs,
 					reconcile.Request{
 						Name:      np.Name,
 						Namespace: np.Namespace,
 					})
 			}
 
-			return requests
+			return reqs
 		})).
 		WithEventFilter(ignoreStatusUpdates()).
 		Complete(r)
@@ -427,7 +426,7 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 
 // getMatchingNotificationPolicyRoutes retrieves all valid GrafanaNotificationPolicyRoutes for the given labelSelector
 // results will be limited to namespace when specified and excludes routes with invalidSpec status condition
-func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, labelSelector *metav1.LabelSelector, namespace *string) ([]v1beta1.GrafanaNotificationPolicyRoute, error) {
+func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, labelSelector *metav1.LabelSelector, namespaceSelector string) ([]v1beta1.GrafanaNotificationPolicyRoute, error) {
 	if labelSelector == nil {
 		return nil, nil
 	}
@@ -438,8 +437,8 @@ func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, 
 		client.MatchingLabels(labelSelector.MatchLabels),
 	}
 
-	if namespace != nil {
-		opts = append(opts, client.InNamespace(*namespace))
+	if namespaceSelector != "" {
+		opts = append(opts, client.InNamespace(namespaceSelector))
 	}
 
 	err := cl.List(ctx, &list, opts...)
@@ -450,9 +449,11 @@ func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, 
 	// Filter out routes with invalidSpec status condition
 	validRoutes := make([]v1beta1.GrafanaNotificationPolicyRoute, 0, len(list.Items))
 	for _, route := range list.Items {
-		if !meta.IsStatusConditionTrue(route.Status.Conditions, conditionInvalidSpec) {
-			validRoutes = append(validRoutes, route)
+		if meta.IsStatusConditionTrue(route.Status.Conditions, conditionInvalidSpec) {
+			continue
 		}
+
+		validRoutes = append(validRoutes, route)
 	}
 
 	// The cache does not guarantee order, and route order affects matching.
