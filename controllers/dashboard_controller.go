@@ -881,7 +881,7 @@ func (r *GrafanaDashboardReconciler) generateRequestsForRelatedCRs(indexKey stri
 			return nil
 		}
 
-		var reqs []reconcile.Request
+		reqs := make([]reconcile.Request, 0, len(list.Items))
 		for _, dashboard := range list.Items {
 			reqs = append(reqs, reconcile.Request{
 				Namespace: dashboard.Namespace,
