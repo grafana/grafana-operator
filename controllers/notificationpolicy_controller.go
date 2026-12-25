@@ -355,21 +355,21 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 		Watches(&v1beta1.GrafanaContactPoint{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
 			log := logf.FromContext(ctx).WithName("GrafanaNotificationPolicyReconciler")
 			// resync all notification policies for now. Can be optimized by comparing instance selectors
-			nps := &v1beta1.GrafanaNotificationPolicyList{}
-			if err := r.List(ctx, nps); err != nil {
+			list := &v1beta1.GrafanaNotificationPolicyList{}
+			if err := r.List(ctx, list); err != nil {
 				log.Error(err, "failed to fetch notification policies for watch mapping")
 				return nil
 			}
 
-			requests := make([]reconcile.Request, len(nps.Items))
-			for i, np := range nps.Items {
-				requests[i] = reconcile.Request{
-					Name:      np.Name,
-					Namespace: np.Namespace,
-				}
+			reqs := make([]reconcile.Request, 0, len(list.Items))
+			for _, cr := range list.Items {
+				reqs = append(reqs, reconcile.Request{
+					Namespace: cr.Namespace,
+					Name:      cr.Name,
+				})
 			}
 
-			return requests
+			return reqs
 		})).
 		Watches(&v1beta1.GrafanaNotificationPolicyRoute{}, handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
 			log := logf.FromContext(ctx).WithName("GrafanaNotificationPolicyReconciler")
@@ -395,15 +395,14 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 			removeInvalidSpec(&npr.Status.Conditions)
 
 			// resync all notification policies that have a routeSelector that matches the routes labels
-			npList := &v1beta1.GrafanaNotificationPolicyList{}
-			if err := r.List(ctx, npList); err != nil {
+			list := &v1beta1.GrafanaNotificationPolicyList{}
+			if err := r.List(ctx, list); err != nil {
 				log.Error(err, "failed to fetch notification policies for watch mapping")
 				return nil
 			}
 
-			requests := []reconcile.Request{}
-
-			for _, np := range npList.Items {
+			reqs := []reconcile.Request{}
+			for _, np := range list.Items {
 				if !np.Spec.Route.HasRouteSelector() {
 					continue
 				}
@@ -412,14 +411,14 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 					continue
 				}
 
-				requests = append(requests,
+				reqs = append(reqs,
 					reconcile.Request{
 						Name:      np.Name,
 						Namespace: np.Namespace,
 					})
 			}
 
-			return requests
+			return reqs
 		})).
 		WithEventFilter(ignoreStatusUpdates()).
 		Complete(r)

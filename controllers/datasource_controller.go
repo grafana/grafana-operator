@@ -473,10 +473,10 @@ func (r *GrafanaDatasourceReconciler) generateRequestsForRelatedCRs(indexKey str
 		}
 
 		reqs := make([]reconcile.Request, 0, len(list.Items))
-		for _, datasource := range list.Items {
+		for _, cr := range list.Items {
 			reqs = append(reqs, reconcile.Request{
-				Namespace: datasource.Namespace,
-				Name:      datasource.Name,
+				Namespace: cr.Namespace,
+				Name:      cr.Name,
 			})
 		}
 
