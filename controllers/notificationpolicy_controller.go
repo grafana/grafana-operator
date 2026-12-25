@@ -401,6 +401,7 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 			}
 
 			reqs := []reconcile.Request{}
+
 			for _, np := range list.Items {
 				if !np.Spec.Route.HasRouteSelector() {
 					continue
