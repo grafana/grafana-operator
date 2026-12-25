@@ -210,11 +210,10 @@ func (r *GrafanaNotificationPolicyReconciler) Reconcile(ctx context.Context, req
 // it ensures that there are no reference loops when discovering routes via labelSelectors
 
 func assembleNotificationPolicyRoutes(ctx context.Context, cl client.Client, cr *v1beta1.GrafanaNotificationPolicy) ([]*v1beta1.GrafanaNotificationPolicyRoute, error) {
-	var namespace *string
+	namespaceSelector := cr.GetObjectMeta().GetNamespace()
 
-	if !cr.AllowCrossNamespace() {
-		ns := cr.GetObjectMeta().GetNamespace()
-		namespace = &ns
+	if cr.AllowCrossNamespace() {
+		namespaceSelector = ""
 	}
 
 	mergedRoutes := []*v1beta1.GrafanaNotificationPolicyRoute{}
@@ -231,7 +230,7 @@ func assembleNotificationPolicyRoutes(ctx context.Context, cl client.Client, cr 
 
 	assembleRoute = func(route *v1beta1.PartialRoute) error {
 		if route.RouteSelector != nil {
-			routes, err := getMatchingNotificationPolicyRoutes(ctx, cl, route.RouteSelector, namespace)
+			routes, err := getMatchingNotificationPolicyRoutes(ctx, cl, route.RouteSelector, namespaceSelector)
 			if err != nil {
 				return fmt.Errorf("failed to get matching routes: %w", err)
 			}
@@ -426,7 +425,7 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 
 // getMatchingNotificationPolicyRoutes retrieves all valid GrafanaNotificationPolicyRoutes for the given labelSelector
 // results will be limited to namespace when specified and excludes routes with invalidSpec status condition
-func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, labelSelector *metav1.LabelSelector, namespace *string) ([]v1beta1.GrafanaNotificationPolicyRoute, error) {
+func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, labelSelector *metav1.LabelSelector, namespaceSelector string) ([]v1beta1.GrafanaNotificationPolicyRoute, error) {
 	if labelSelector == nil {
 		return nil, nil
 	}
@@ -437,8 +436,8 @@ func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, 
 		client.MatchingLabels(labelSelector.MatchLabels),
 	}
 
-	if namespace != nil {
-		opts = append(opts, client.InNamespace(*namespace))
+	if namespaceSelector != "" {
+		opts = append(opts, client.InNamespace(namespaceSelector))
 	}
 
 	err := cl.List(ctx, &list, opts...)
@@ -449,9 +448,11 @@ func getMatchingNotificationPolicyRoutes(ctx context.Context, cl client.Client, 
 	// Filter out routes with invalidSpec status condition
 	validRoutes := make([]v1beta1.GrafanaNotificationPolicyRoute, 0, len(list.Items))
 	for _, route := range list.Items {
-		if !meta.IsStatusConditionTrue(route.Status.Conditions, conditionInvalidSpec) {
-			validRoutes = append(validRoutes, route)
+		if meta.IsStatusConditionTrue(route.Status.Conditions, conditionInvalidSpec) {
+			continue
 		}
+
+		validRoutes = append(validRoutes, route)
 	}
 
 	// The cache does not guarantee order, and route order affects matching.
