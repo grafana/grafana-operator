@@ -3,7 +3,7 @@ package config
 const (
 	// Grafana
 	GrafanaImage   = "docker.io/grafana/grafana"
-	GrafanaVersion = "13.4.0"
+	GrafanaVersion = "13.4.1"
 
 	// Paths
 	GrafanaDataPath               = "/var/lib/grafana"
