@@ -375,7 +375,7 @@ func (r *GrafanaNotificationPolicyReconciler) SetupWithManager(mgr ctrl.Manager)
 
 			npr, ok := o.(*v1beta1.GrafanaNotificationPolicyRoute)
 			if !ok {
-				log.Error(fmt.Errorf("expected object to be NotificationPolicyRoute"), "skipping resource")
+				panic(fmt.Sprintf("Expected a GrafanaNotificationPolicyRoute, got %T", o))
 			}
 
 			defer func() {
