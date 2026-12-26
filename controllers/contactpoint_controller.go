@@ -218,7 +218,7 @@ func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Contex
 		}
 	}
 
-	patchedReceivers, err := ApplyPatch(patches, cr.Spec.Receivers, resolvedEnv)
+	patchedReceivers, err := ApplyPatchStructs(patches, cr.Spec.Receivers, resolvedEnv)
 	if err != nil {
 		return fmt.Errorf("failed to apply patch: %w", err)
 	}
@@ -245,14 +245,14 @@ func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Contex
 			DisableResolveMessage: rec.DisableResolveMessage,
 			Name:                  cr.NameFromSpecOrMeta(),
 			Type:                  &rec.Type,
-			Settings:              settings[i],
+			Settings:              patchedReceivers[i].Settings,
 		}
 
 		if existingIdx == -1 {
 			log.Info("create missing contact point receiver", "uid", recUID)
 
 			cp.UID = recUID
-			params := provisioning.NewPostContactpointsParams().WithBody(cp)
+			params := provisioning.NewPostContactpointsParamsWithContext(ctx).WithBody(cp)
 
 			if cr.Spec.Editable {
 				params = params.WithXDisableProvenance(new("true"))
@@ -266,7 +266,7 @@ func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Contex
 			log.Info("update existing contact point receiver", "uid", recUID)
 
 			// TODO Implement provenance when Grafana API allows updating post creation
-			_, err := gClient.Provisioning.PutContactpoint(provisioning.NewPutContactpointParams().WithUID(recUID).WithBody(cp)) //nolint:errcheck
+			_, err := gClient.Provisioning.PutContactpoint(provisioning.NewPutContactpointParamsWithContext(ctx).WithUID(recUID).WithBody(cp)) //nolint:errcheck
 			if err != nil {
 				return fmt.Errorf("updating contact point receiver: %w", err)
 			}
