@@ -543,9 +543,15 @@ func (r *GrafanaDatasourceReconciler) buildDatasourceModel(ctx context.Context, 
 		return nil, "", fmt.Errorf("deserializing expanded datasource model from json: %w", err)
 	}
 
+	// ajson does not preserve key order, so newBytes differs between calls for the same spec
+	canonical, err := json.Marshal(&res)
+	if err != nil {
+		return nil, "", fmt.Errorf("encoding datasource model as json: %w", err)
+	}
+
 	// TODO Remove hashing along with the Status.Hash field
 	hash := sha256.New()
-	hash.Write(newBytes)
+	hash.Write(canonical)
 
 	// Cache settings are applied through a separate API, but changes to them must still trigger a resync
 	if cr.Spec.Cache != nil {
