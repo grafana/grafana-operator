@@ -72,8 +72,8 @@ func CollectPatchEnv(ctx context.Context, cl client.Client, namespace string, re
 	return out, nil
 }
 
-func ApplyPatch(patches []*gojq.Query, resource map[string]any, env []string) (map[string]any, error) {
-	var work map[string]any
+func ApplyPatch[T any](patches []*gojq.Query, resource T, env []string) (T, error) {
+	var work, zero T
 
 	work = resource
 
@@ -82,7 +82,7 @@ func ApplyPatch(patches []*gojq.Query, resource map[string]any, env []string) (m
 			return env
 		}))
 		if err != nil {
-			return nil, fmt.Errorf("compiling query: %w", err)
+			return zero, fmt.Errorf("compiling query: %w", err)
 		}
 
 		iter := code.Run(work)
@@ -97,12 +97,12 @@ func ApplyPatch(patches []*gojq.Query, resource map[string]any, env []string) (m
 					break
 				}
 
-				return nil, fmt.Errorf("evaluating expression: %w", err)
+				return zero, fmt.Errorf("evaluating expression: %w", err)
 			}
 
-			typed, ok := v.(map[string]any)
+			typed, ok := v.(T)
 			if !ok {
-				return nil, fmt.Errorf("invalid return type: %t", v)
+				return zero, fmt.Errorf("invalid return type: %T", v)
 			}
 
 			work = typed

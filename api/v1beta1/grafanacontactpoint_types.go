@@ -76,6 +76,10 @@ type GrafanaContactPointSpec struct {
 	// +optional
 	// +kubebuilder:validation:MinLength=1
 	Type string `json:"type,omitempty"`
+
+	// Patch the receivers list using jq scripts.
+	// +optional
+	Patch *Patch `json:"patch,omitempty"`
 }
 
 // Represents an integration to external services that receive Grafana notifications
