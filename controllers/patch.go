@@ -1,7 +1,9 @@
 package controllers
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
@@ -67,6 +69,49 @@ func CollectPatchEnv(ctx context.Context, cl client.Client, namespace string, re
 				return fmt.Sprintf("%s=%s", r.Name, value), nil
 			}
 		}
+	}
+
+	return out, nil
+}
+
+// gojq only evaluates JSON-native types ([]any, map[string]any), hence
+// the input is wrapped encoded/decoded in json before and after the patch.
+func ApplyPatchStructs[Out any](patches []*gojq.Query, resource Out, env []string) (Out, error) {
+	var zero Out
+
+	docs, err := jsonRoundTrip[any](resource)
+	if err != nil {
+		return zero, fmt.Errorf("encode before patching: %w", err)
+	}
+
+	patched, err := ApplyPatch(patches, docs, env)
+	if err != nil {
+		return zero, err
+	}
+
+	result, err := jsonRoundTrip[Out](patched)
+	if err != nil {
+		return zero, fmt.Errorf("decode after patching: %w", err)
+	}
+
+	return result, nil
+}
+
+// jsonRoundTrip marshals in to JSON and decodes it into Out.
+// Numbers are kept as json.Number so precision is not lost.
+func jsonRoundTrip[Out any](in any) (Out, error) {
+	var out Out
+
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return out, fmt.Errorf("marshaling json: %w", err)
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+
+	if err := dec.Decode(&out); err != nil {
+		return out, fmt.Errorf("unmarshaling json: %w", err)
 	}
 
 	return out, nil
