@@ -19,6 +19,7 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"time"
 
 	grafanaclient "github.com/grafana/grafana-operator/v5/controllers/client"
 	"github.com/itchyny/gojq"
@@ -106,8 +107,11 @@ func (r *GrafanaManifestReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	}
 
 	patchEnvironment := []patchEnvResolver{}
+
+	var tokenRefresh time.Duration
+
 	if cr.Spec.Patch != nil {
-		patchEnvironment, err = CollectPatchEnv(ctx, r.Client, cr.Namespace, cr.Spec.Patch.Env)
+		patchEnvironment, tokenRefresh, err = CollectPatchEnv(ctx, r.Client, r.Cfg, cr.Namespace, cr.Spec.Patch.Env)
 		if err != nil {
 			setInvalidSpec(&cr.Status.Conditions, cr.Generation, conditionReasonInvalidPatch, err.Error())
 			meta.RemoveStatusCondition(&cr.Status.Conditions, conditionManifestSynchronized)
@@ -160,7 +164,7 @@ func (r *GrafanaManifestReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{}, fmt.Errorf("%s: %w", LogMsgApplyErrors, err)
 	}
 
-	return ctrl.Result{RequeueAfter: r.Cfg.requeueAfter(cr.Spec.ResyncPeriod)}, nil
+	return ctrl.Result{RequeueAfter: r.Cfg.requeueAfterWithRefresh(cr.Spec.ResyncPeriod, tokenRefresh)}, nil
 }
 
 func (r *GrafanaManifestReconciler) finalize(ctx context.Context, cr *v1beta1.GrafanaManifest) error {

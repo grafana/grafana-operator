@@ -23,6 +23,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/go-logr/logr"
@@ -209,8 +210,11 @@ func (r *GrafanaDashboardReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 
 	patchEnvironment := []patchEnvResolver{}
+
+	var tokenRefresh time.Duration
+
 	if cr.Spec.Patch != nil {
-		patchEnvironment, err = CollectPatchEnv(ctx, r.Client, cr.Namespace, cr.Spec.Patch.Env)
+		patchEnvironment, tokenRefresh, err = CollectPatchEnv(ctx, r.Client, r.Cfg, cr.Namespace, cr.Spec.Patch.Env)
 		if err != nil {
 			setInvalidSpec(&cr.Status.Conditions, cr.Generation, conditionReasonInvalidPatch, err.Error())
 			meta.RemoveStatusCondition(&cr.Status.Conditions, conditionDashboardSynchronized)
@@ -304,7 +308,7 @@ func (r *GrafanaDashboardReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		log.Error(err, LogMsgUpdateCache)
 	}
 
-	return ctrl.Result{RequeueAfter: r.Cfg.requeueAfter(cr.Spec.ResyncPeriod)}, nil
+	return ctrl.Result{RequeueAfter: r.Cfg.requeueAfterWithRefresh(cr.Spec.ResyncPeriod, tokenRefresh)}, nil
 }
 
 func (r *GrafanaDashboardReconciler) finalize(ctx context.Context, cr *v1beta1.GrafanaDashboard) error {

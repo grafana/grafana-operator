@@ -64,6 +64,10 @@ spec:
               value: {{ .Values.enforceCacheLabels | quote }}
             - name: CLUSTER_DOMAIN
               value: {{ .Values.clusterDomain | quote }}
+            - name: SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES
+              value: {{ .Values.serviceAccountTokenAllowedAudiences | quote }}
+            - name: SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES
+              value: {{ .Values.serviceAccountTokenDisallowedAudiences | quote }}
             {{- with .Values.env }}
               {{- toYaml . | nindent 12 }}
             {{- end }}

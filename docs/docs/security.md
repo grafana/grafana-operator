@@ -75,7 +75,10 @@ spec:
         (
           !has(object.spec.patch) ||
           !has(object.spec.patch.env) ||
-          object.spec.patch.env.all(v,!has(v.valueFrom) || !has(v.valueFrom.secretKeyRef))
+          object.spec.patch.env.all(v,
+            !has(v.valueFrom) ||
+            (!has(v.valueFrom.secretKeyRef) && !has(v.valueFrom.serviceAccountTokenRef))
+          )
         )
 ---
 apiVersion: admissionregistration.k8s.io/v1
@@ -88,6 +91,25 @@ spec:
 ```
 
 You can also use this to limit modification of the deployment created by the `Grafana` resource.
+
+### ServiceAccount tokens
+
+`.spec.patch.env[].valueFrom.serviceAccountTokenRef` lets the operator request short-lived tokens through the
+Kubernetes TokenRequest API for a `ServiceAccount` in the same namespace as the resource. This requires the
+`serviceaccounts/token` `create` permission, which is part of the default ClusterRole.
+
+Anyone who can create a resource with `.spec.patch` in a namespace can obtain a token for any `ServiceAccount` in that
+namespace through Grafana, for example by pointing a data source at a server they control. This is the same class of
+exposure as `secretKeyRef`. To reduce the blast radius:
+
+* Restrict which audiences may be requested with the `SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES` and
+  `SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES` environment variables on the operator. The allowed list takes precedence
+  when both are set. By default, `https://kubernetes.default.svc.cluster.local` is disallowed so no token that is valid
+  for the Kubernetes API server can be requested. Adjust this if your cluster uses a different API server audience.
+* Block `serviceAccountTokenRef` entirely, or outside allow-listed namespaces, with a `ValidatingAdmissionPolicy` like
+  the one above.
+* Keep `expirationSeconds` short. Tokens are not bound to a pod, so they stay valid for the full lifetime even after the
+  resource is deleted.
 
 ## Verification of container images
 

@@ -73,6 +73,7 @@ type ValueFromSource struct {
 	SecretKeyRef *corev1.SecretKeySelector `json:"secretKeyRef,omitempty"`
 }
 
+// +kubebuilder:validation:XValidation:rule="(has(self.configMapKeyRef) ? 1 : 0) + (has(self.secretKeyRef) ? 1 : 0) + (has(self.grafanaRef) ? 1 : 0) + (has(self.serviceAccountTokenRef) ? 1 : 0) == 1", message="Exactly one of configMapKeyRef, secretKeyRef, grafanaRef or serviceAccountTokenRef must be set"
 type PatchValueFromSource struct {
 	// Selects a key of a ConfigMap.
 	// +optional
@@ -82,6 +83,28 @@ type PatchValueFromSource struct {
 	SecretKeyRef *corev1.SecretKeySelector `json:"secretKeyRef,omitempty"`
 	// +optional
 	GrafanaRef *corev1.ObjectFieldSelector `json:"grafanaRef,omitempty"`
+	// Requests a short-lived token for a ServiceAccount through the TokenRequest API.
+	// The token is refreshed by the operator before it expires.
+	// +optional
+	ServiceAccountTokenRef *ServiceAccountTokenSource `json:"serviceAccountTokenRef,omitempty"`
+}
+
+// ServiceAccountTokenSource requests a projected token for a ServiceAccount in the namespace of the resource.
+type ServiceAccountTokenSource struct {
+	// Name of the ServiceAccount. Must be in the same namespace as the resource.
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+	// Audiences the token is intended for. At least one audience is required.
+	// The operator can restrict allowed audiences, see SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES and SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES.
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:items:MinLength=1
+	Audiences []string `json:"audiences"`
+	// Requested lifetime of the token in seconds. The token is refreshed after 80% of its lifetime.
+	// Kubernetes enforces a minimum of 600 seconds and may cap the maximum.
+	// +optional
+	// +kubebuilder:default=3600
+	// +kubebuilder:validation:Minimum=600
+	ExpirationSeconds *int64 `json:"expirationSeconds,omitempty"`
 }
 
 // Common Options that all CRs should embed, excluding GrafanaSpec
