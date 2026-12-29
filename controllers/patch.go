@@ -13,6 +13,7 @@ const (
 	LogMsgParsingPatches    = "failed to parse patch scripts"
 	LogMsgResolvingPatchEnv = "failed to resolve patch environment"
 	LogMsgApplyingPatch     = "failed to apply patch"
+	LogMsgPreparingPatch    = "failed to prepare patch"
 )
 
 func ParsePatches(p *v1beta1.Patch) ([]*gojq.Query, error) {

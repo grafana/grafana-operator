@@ -108,6 +108,11 @@ type GrafanaDatasourceSpec struct {
 	// +optional
 	// +kubebuilder:validation:MaxItems=99
 	ValuesFrom []ValueFrom `json:"valuesFrom,omitempty"`
+
+	// Patch the datasource model using jq scripts.
+	// This is applied after valuesFrom substitution, before the datasource is sent to Grafana.
+	// +optional
+	Patch *Patch `json:"patch,omitempty"`
 }
 
 // GrafanaDatasourceStatus defines the observed state of GrafanaDatasource

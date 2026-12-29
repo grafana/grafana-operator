@@ -23,8 +23,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/go-logr/logr"
 	"github.com/grafana/grafana-openapi-client-go/client/datasources"
 	"github.com/grafana/grafana-openapi-client-go/models"
+	"github.com/itchyny/gojq"
 	"github.com/spyzhov/ajson"
 
 	genapi "github.com/grafana/grafana-openapi-client-go/client"
@@ -145,7 +147,7 @@ func (r *GrafanaDatasourceReconciler) Reconcile(ctx context.Context, req ctrl.Re
 		return ctrl.Result{RequeueAfter: RequeueDelay}, nil
 	}
 
-	datasource, hash, err := r.buildDatasourceModel(ctx, cr)
+	model, err := r.buildDatasourceModel(ctx, cr)
 	if err != nil {
 		setInvalidSpec(&cr.Status.Conditions, cr.Generation, conditionReasonInvalidModel, err.Error())
 		meta.RemoveStatusCondition(&cr.Status.Conditions, conditionDatasourceSynchronized)
@@ -154,10 +156,21 @@ func (r *GrafanaDatasourceReconciler) Reconcile(ctx context.Context, req ctrl.Re
 		return ctrl.Result{}, fmt.Errorf("%s: %w", LogMsgBuildingDatasourceAPIModel, err)
 	}
 
+	patches, patchEnvironment, err := r.preparePatch(ctx, cr)
+	if err != nil {
+		setInvalidSpec(&cr.Status.Conditions, cr.Generation, conditionReasonInvalidPatch, err.Error())
+		meta.RemoveStatusCondition(&cr.Status.Conditions, conditionDatasourceSynchronized)
+		log.Error(err, LogMsgPreparingPatch)
+
+		return ctrl.Result{}, err
+	}
+
 	removeInvalidSpec(&cr.Status.Conditions)
 
 	pluginErrors := make(map[string]string)
 	applyErrors := make(map[string]string)
+
+	var hash string
 
 	for _, grafana := range instances {
 		if grafana.IsInternal() {
@@ -168,6 +181,15 @@ func (r *GrafanaDatasourceReconciler) Reconcile(ctx context.Context, req ctrl.Re
 			if err != nil {
 				pluginErrors[fmt.Sprintf("%s/%s", grafana.Namespace, grafana.Name)] = err.Error()
 			}
+		}
+
+		var datasource *models.UpdateDataSourceCommand
+
+		datasource, hash, err = renderDatasource(log, &grafana, cr, model, patches, patchEnvironment)
+		if err != nil {
+			applyErrors[fmt.Sprintf("%s/%s", grafana.Namespace, grafana.Name)] = err.Error()
+
+			continue
 		}
 
 		// then import the datasource into the matching grafana instances
@@ -484,40 +506,40 @@ func (r *GrafanaDatasourceReconciler) generateRequestsForRelatedCRs(indexKey str
 	}
 }
 
-func (r *GrafanaDatasourceReconciler) buildDatasourceModel(ctx context.Context, cr *v1beta1.GrafanaDatasource) (*models.UpdateDataSourceCommand, string, error) {
+func (r *GrafanaDatasourceReconciler) buildDatasourceModel(ctx context.Context, cr *v1beta1.GrafanaDatasource) (map[string]any, error) {
 	log := logf.FromContext(ctx)
 	// Overwrite OrgID to ensure the field is useless
 	cr.Spec.Datasource.OrgID = nil
 
 	initialBytes, err := json.Marshal(cr.Spec.Datasource)
 	if err != nil {
-		return nil, "", fmt.Errorf("encoding existing datasource model as json: %w", err)
+		return nil, fmt.Errorf("encoding existing datasource model as json: %w", err)
 	}
 
 	jsonRoot, err := ajson.Unmarshal(initialBytes)
 	if err != nil {
-		return nil, "", fmt.Errorf("parsing marshaled json as abstract json: %w", err)
+		return nil, fmt.Errorf("parsing marshaled json as abstract json: %w", err)
 	}
 
 	if err := jsonRoot.AppendObject("uid", ajson.StringNode("", cr.GetGrafanaUID())); err != nil {
-		return nil, "", fmt.Errorf("overriding uid: %w", err)
+		return nil, fmt.Errorf("overriding uid: %w", err)
 	}
 
 	for _, override := range cr.Spec.ValuesFrom {
 		val, key, err := getReferencedValue(ctx, r.Client, cr.Namespace, override.ValueFrom)
 		if err != nil {
-			return nil, "", fmt.Errorf("getting referenced value: %w", err)
+			return nil, fmt.Errorf("getting referenced value: %w", err)
 		}
 
 		nodes, err := jsonRoot.JSONPath("$." + override.TargetPath)
 		if err != nil {
-			return nil, "", fmt.Errorf("getting nodes to override: %w", err)
+			return nil, fmt.Errorf("getting nodes to override: %w", err)
 		}
 
 		for _, n := range nodes {
 			currentValue, err := n.GetString()
 			if err != nil {
-				return nil, "", fmt.Errorf("cannot replace non string field: %w", err)
+				return nil, fmt.Errorf("cannot replace non string field: %w", err)
 			}
 
 			substitution := strings.ReplaceAll(currentValue, fmt.Sprintf("${%v}", key), val)
@@ -526,26 +548,83 @@ func (r *GrafanaDatasourceReconciler) buildDatasourceModel(ctx context.Context, 
 			log.V(1).Info("overriding value", "key", override.TargetPath)
 
 			if err := n.SetString(substitution); err != nil {
-				return nil, "", fmt.Errorf("setting new value for field: %w", err)
+				return nil, fmt.Errorf("setting new value for field: %w", err)
 			}
 		}
 	}
 
 	newBytes, err := ajson.Marshal(jsonRoot)
 	if err != nil {
-		return nil, "", fmt.Errorf("encoding expanded datasource model as json: %w", err)
+		return nil, fmt.Errorf("encoding expanded datasource model as json: %w", err)
+	}
+
+	var model map[string]any
+	if err := json.Unmarshal(newBytes, &model); err != nil {
+		return nil, fmt.Errorf("deserializing expanded datasource model: %w", err)
+	}
+
+	return model, nil
+}
+
+func (r *GrafanaDatasourceReconciler) preparePatch(ctx context.Context, cr *v1beta1.GrafanaDatasource) ([]*gojq.Query, []patchEnvResolver, error) {
+	patches, err := ParsePatches(cr.Spec.Patch)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", LogMsgParsingPatches, err)
+	}
+
+	if cr.Spec.Patch == nil {
+		return patches, []patchEnvResolver{}, nil
+	}
+
+	resolvers, err := CollectPatchEnv(ctx, r.Client, cr.Namespace, cr.Spec.Patch.Env)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", LogMsgResolvingPatchEnv, err)
+	}
+
+	return patches, resolvers, nil
+}
+
+func renderDatasource(log logr.Logger, instance *v1beta1.Grafana, cr *v1beta1.GrafanaDatasource, model map[string]any, patches []*gojq.Query, patchEnvironment []patchEnvResolver) (*models.UpdateDataSourceCommand, string, error) {
+	resolvedEnv := make([]string, len(patchEnvironment))
+
+	for idx, resolve := range patchEnvironment {
+		var err error
+
+		resolvedEnv[idx], err = resolve(instance)
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", LogMsgResolvingPatchEnv, err)
+		}
+	}
+
+	// Captured before patching
+	originalUID := model["uid"]
+
+	patched, err := ApplyPatch(patches, model, resolvedEnv)
+	if err != nil {
+		return nil, "", fmt.Errorf("%s: %w", LogMsgApplyingPatch, err)
+	}
+
+	preventProhibitedPatch(log, patched, "uid", originalUID)
+
+	return datasourceCommandFromModel(cr, patched)
+}
+
+func datasourceCommandFromModel(cr *v1beta1.GrafanaDatasource, model map[string]any) (*models.UpdateDataSourceCommand, string, error) {
+	encoded, err := json.Marshal(model)
+	if err != nil {
+		return nil, "", fmt.Errorf("encoding patched datasource model as json: %w", err)
 	}
 
 	// TODO models.DataSource has SecureJsonData field now, verify if below is still true
 	// We use UpdateDataSourceCommand here because models.DataSource lacks the SecureJsonData field
 	var res models.UpdateDataSourceCommand
-	if err = json.Unmarshal(newBytes, &res); err != nil {
+	if err = json.Unmarshal(encoded, &res); err != nil {
 		return nil, "", fmt.Errorf("deserializing expanded datasource model from json: %w", err)
 	}
 
 	// TODO Remove hashing along with the Status.Hash field
 	hash := sha256.New()
-	hash.Write(newBytes)
+	hash.Write(encoded)
 
 	// Cache settings are applied through a separate API, but changes to them must still trigger a resync
 	if cr.Spec.Cache != nil {

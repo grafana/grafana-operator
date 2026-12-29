@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/go-logr/logr"
+	"github.com/grafana/grafana-openapi-client-go/models"
+
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 	grafanaclient "github.com/grafana/grafana-operator/v5/controllers/client"
 	"github.com/grafana/grafana-operator/v5/pkg/tk8s"
@@ -14,6 +17,18 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 )
+
+// buildAndHash renders the model without patches and converts it to the API command, like a reconcile without patch would.
+func buildAndHash(t *testing.T, r *GrafanaDatasourceReconciler, cr *v1beta1.GrafanaDatasource) (*models.UpdateDataSourceCommand, string, error) {
+	t.Helper()
+
+	model, err := r.buildDatasourceModel(testCtx, cr)
+	if err != nil {
+		return nil, "", err
+	}
+
+	return datasourceCommandFromModel(cr, model)
+}
 
 func TestGetDatasourceContent(t *testing.T) {
 	r := &GrafanaDatasourceReconciler{
@@ -34,7 +49,7 @@ func TestGetDatasourceContent(t *testing.T) {
 			},
 		}
 
-		content, hash, err := r.buildDatasourceModel(testCtx, cr)
+		content, hash, err := buildAndHash(t, r, cr)
 		got := content.SecureJSONData["httpHeaderValue1"]
 
 		require.NoError(t, err)
@@ -52,7 +67,7 @@ func TestGetDatasourceContent(t *testing.T) {
 			},
 		}
 
-		_, withoutCache, err := r.buildDatasourceModel(testCtx, cr)
+		_, withoutCache, err := buildAndHash(t, r, cr)
 		require.NoError(t, err)
 
 		cr.Spec.Cache = &v1beta1.GrafanaDatasourceCache{
@@ -60,15 +75,52 @@ func TestGetDatasourceContent(t *testing.T) {
 			TTLQueriesMs: 60000,
 		}
 
-		_, withCache, err := r.buildDatasourceModel(testCtx, cr)
+		_, withCache, err := buildAndHash(t, r, cr)
 		require.NoError(t, err)
 		assert.NotEqual(t, withoutCache, withCache)
 
 		cr.Spec.Cache.TTLQueriesMs = 120000
 
-		_, withChangedTTL, err := r.buildDatasourceModel(testCtx, cr)
+		_, withChangedTTL, err := buildAndHash(t, r, cr)
 		require.NoError(t, err)
 		assert.NotEqual(t, withCache, withChangedTTL)
+	})
+
+	t.Run("patch is applied to the model and changes the hash", func(t *testing.T) {
+		cr := &v1beta1.GrafanaDatasource{
+			Spec: v1beta1.GrafanaDatasourceSpec{
+				CustomUID: "patched",
+				Datasource: &v1beta1.GrafanaDatasourceInternal{
+					Name: "prometheus",
+					Type: "prometheus",
+					URL:  "http://prometheus:9090",
+				},
+				Patch: &v1beta1.Patch{
+					Scripts: []string{
+						`.secureJsonData.httpHeaderValue1 = "Bearer " + env.TOKEN`,
+						`.uid = "not-allowed"`,
+					},
+				},
+			},
+		}
+
+		model, err := r.buildDatasourceModel(testCtx, cr)
+		require.NoError(t, err)
+
+		_, before, err := datasourceCommandFromModel(cr, model)
+		require.NoError(t, err)
+
+		patches, err := ParsePatches(cr.Spec.Patch)
+		require.NoError(t, err)
+
+		env := []patchEnvResolver{func(*v1beta1.Grafana) (string, error) { return "TOKEN=abc", nil }}
+
+		content, after, err := renderDatasource(logr.Discard(), nil, cr, model, patches, env)
+		require.NoError(t, err)
+
+		assert.Equal(t, "Bearer abc", content.SecureJSONData["httpHeaderValue1"])
+		assert.Equal(t, "patched", content.UID)
+		assert.NotEqual(t, before, after)
 	})
 }
 
