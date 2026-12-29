@@ -1,7 +1,9 @@
 package controllers
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
@@ -72,8 +74,51 @@ func CollectPatchEnv(ctx context.Context, cl client.Client, namespace string, re
 	return out, nil
 }
 
-func ApplyPatch(patches []*gojq.Query, resource map[string]any, env []string) (map[string]any, error) {
-	var work map[string]any
+// gojq only evaluates JSON-native types ([]any, map[string]any), hence
+// the input is wrapped encoded/decoded in json before and after the patch.
+func ApplyPatchStructs[Out any](patches []*gojq.Query, resource Out, env []string) (Out, error) {
+	var zero Out
+
+	docs, err := jsonRoundTrip[any](resource)
+	if err != nil {
+		return zero, fmt.Errorf("encode before patching: %w", err)
+	}
+
+	patched, err := ApplyPatch(patches, docs, env)
+	if err != nil {
+		return zero, err
+	}
+
+	result, err := jsonRoundTrip[Out](patched)
+	if err != nil {
+		return zero, fmt.Errorf("decode after patching: %w", err)
+	}
+
+	return result, nil
+}
+
+// jsonRoundTrip marshals in to JSON and decodes it into Out.
+// Numbers are kept as json.Number so precision is not lost.
+func jsonRoundTrip[Out any](in any) (Out, error) {
+	var out Out
+
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return out, fmt.Errorf("marshaling json: %w", err)
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+
+	if err := dec.Decode(&out); err != nil {
+		return out, fmt.Errorf("unmarshaling json: %w", err)
+	}
+
+	return out, nil
+}
+
+func ApplyPatch[T any](patches []*gojq.Query, resource T, env []string) (T, error) {
+	var work, zero T
 
 	work = resource
 
@@ -82,7 +127,7 @@ func ApplyPatch(patches []*gojq.Query, resource map[string]any, env []string) (m
 			return env
 		}))
 		if err != nil {
-			return nil, fmt.Errorf("compiling query: %w", err)
+			return zero, fmt.Errorf("compiling query: %w", err)
 		}
 
 		iter := code.Run(work)
@@ -97,12 +142,12 @@ func ApplyPatch(patches []*gojq.Query, resource map[string]any, env []string) (m
 					break
 				}
 
-				return nil, fmt.Errorf("evaluating expression: %w", err)
+				return zero, fmt.Errorf("evaluating expression: %w", err)
 			}
 
-			typed, ok := v.(map[string]any)
+			typed, ok := v.(T)
 			if !ok {
-				return nil, fmt.Errorf("invalid return type: %t", v)
+				return zero, fmt.Errorf("invalid return type: %T", v)
 			}
 
 			work = typed

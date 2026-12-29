@@ -41,6 +41,7 @@ import (
 	"github.com/grafana/grafana-openapi-client-go/models"
 	"github.com/grafana/grafana-operator/v5/api/v1beta1"
 	grafanaclient "github.com/grafana/grafana-operator/v5/controllers/client"
+	"github.com/itchyny/gojq"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -145,7 +146,7 @@ func (r *GrafanaContactPointReconciler) Reconcile(ctx context.Context, req ctrl.
 	}
 
 	// All valuesFrom entries resolve correctly
-	settings, err := r.buildContactPointSettings(ctx, cr)
+	err = r.buildContactPointSettings(ctx, cr)
 	if err != nil {
 		setInvalidSpec(&cr.Status.Conditions, cr.Generation, conditionReasonInvalidSettings, err.Error())
 		meta.RemoveStatusCondition(&cr.Status.Conditions, conditionContactPointSynchronized)
@@ -154,12 +155,35 @@ func (r *GrafanaContactPointReconciler) Reconcile(ctx context.Context, req ctrl.
 		return ctrl.Result{}, fmt.Errorf("%s: %w", LogMsgContactPointSettings, ErrMissingContactPointReceiver)
 	}
 
+	patches, err := ParsePatches(cr.Spec.Patch)
+	if err != nil {
+		setInvalidSpec(&cr.Status.Conditions, cr.Generation, conditionReasonInvalidPatch, err.Error())
+		meta.RemoveStatusCondition(&cr.Status.Conditions, conditionContactPointSynchronized)
+
+		log.Error(ErrCyclicFolder, LogMsgParsingPatches)
+
+		return ctrl.Result{}, fmt.Errorf("%s: %w", LogMsgParsingPatches, err)
+	}
+
+	patchEnvironment := []patchEnvResolver{}
+	if cr.Spec.Patch != nil {
+		patchEnvironment, err = CollectPatchEnv(ctx, r.Client, cr.Namespace, cr.Spec.Patch.Env)
+		if err != nil {
+			setInvalidSpec(&cr.Status.Conditions, cr.Generation, conditionReasonInvalidPatch, err.Error())
+			meta.RemoveStatusCondition(&cr.Status.Conditions, conditionContactPointSynchronized)
+
+			log.Error(ErrCyclicFolder, LogMsgResolvingPatchEnv)
+
+			return ctrl.Result{}, fmt.Errorf("%s: %w", LogMsgResolvingPatchEnv, err)
+		}
+	}
+
 	removeInvalidSpec(&cr.Status.Conditions)
 
 	applyErrors := make(map[string]string)
 
 	for _, grafana := range instances {
-		err := r.reconcileWithInstance(ctx, &grafana, cr, settings)
+		err := r.reconcileWithInstance(ctx, &grafana, cr, patches, patchEnvironment)
 		if err != nil {
 			applyErrors[fmt.Sprintf("%s/%s", grafana.Namespace, grafana.Name)] = err.Error()
 		}
@@ -178,7 +202,7 @@ func (r *GrafanaContactPointReconciler) Reconcile(ctx context.Context, req ctrl.
 	return ctrl.Result{RequeueAfter: r.Cfg.requeueAfter(cr.Spec.ResyncPeriod)}, nil
 }
 
-func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Context, instance *v1beta1.Grafana, cr *v1beta1.GrafanaContactPoint, settings []models.JSON) error {
+func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Context, instance *v1beta1.Grafana, cr *v1beta1.GrafanaContactPoint, patches []*gojq.Query, env []patchEnvResolver) error {
 	log := logf.FromContext(ctx)
 
 	gClient, err := grafanaclient.NewGeneratedGrafanaClient(ctx, r.Client, instance)
@@ -186,14 +210,27 @@ func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Contex
 		return fmt.Errorf("building grafana client: %w", err)
 	}
 
-	remoteReceivers, err := r.getReceivers(gClient, cr)
+	resolvedEnv := make([]string, len(env))
+	for idx, resolve := range env {
+		resolvedEnv[idx], err = resolve(instance)
+		if err != nil {
+			return fmt.Errorf("resolving environment: %w", err)
+		}
+	}
+
+	patchedReceivers, err := ApplyPatchStructs(patches, cr.Spec.Receivers, resolvedEnv)
+	if err != nil {
+		return fmt.Errorf("failed to apply patch: %w", err)
+	}
+
+	remoteReceivers, err := r.getReceivers(ctx, gClient, cr)
 	if err != nil {
 		return err
 	}
 
 	log.V(1).Info("contact point receivers found", "count", len(remoteReceivers))
 
-	for i, rec := range cr.Spec.Receivers {
+	for i, rec := range patchedReceivers {
 		recUID := rec.GetGrafanaUID(cr.UID, i)
 		existingIdx := -1
 
@@ -208,14 +245,14 @@ func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Contex
 			DisableResolveMessage: rec.DisableResolveMessage,
 			Name:                  cr.NameFromSpecOrMeta(),
 			Type:                  &rec.Type,
-			Settings:              settings[i],
+			Settings:              patchedReceivers[i].Settings,
 		}
 
 		if existingIdx == -1 {
 			log.Info("create missing contact point receiver", "uid", recUID)
 
 			cp.UID = recUID
-			params := provisioning.NewPostContactpointsParams().WithBody(cp)
+			params := provisioning.NewPostContactpointsParamsWithContext(ctx).WithBody(cp)
 
 			if cr.Spec.Editable {
 				params = params.WithXDisableProvenance(new("true"))
@@ -229,7 +266,7 @@ func (r *GrafanaContactPointReconciler) reconcileWithInstance(ctx context.Contex
 			log.Info("update existing contact point receiver", "uid", recUID)
 
 			// TODO Implement provenance when Grafana API allows updating post creation
-			_, err := gClient.Provisioning.PutContactpoint(provisioning.NewPutContactpointParams().WithUID(recUID).WithBody(cp)) //nolint:errcheck
+			_, err := gClient.Provisioning.PutContactpoint(provisioning.NewPutContactpointParamsWithContext(ctx).WithUID(recUID).WithBody(cp)) //nolint:errcheck
 			if err != nil {
 				return fmt.Errorf("updating contact point receiver: %w", err)
 			}
@@ -279,25 +316,24 @@ func (r *GrafanaContactPointReconciler) TopLevelReceiverFallback(cr *v1beta1.Gra
 	return nil
 }
 
-func (r *GrafanaContactPointReconciler) buildContactPointSettings(ctx context.Context, cr *v1beta1.GrafanaContactPoint) ([]models.JSON, error) {
+func (r *GrafanaContactPointReconciler) buildContactPointSettings(ctx context.Context, cr *v1beta1.GrafanaContactPoint) error {
 	log := logf.FromContext(ctx)
 
-	allSettings := make([]models.JSON, 0, len(cr.Spec.Receivers))
 	for _, rec := range cr.Spec.Receivers {
 		marshaled, err := json.Marshal(rec.Settings)
 		if err != nil {
-			return nil, fmt.Errorf("encoding existing settings as json: %w", err)
+			return fmt.Errorf("encoding existing settings as json: %w", err)
 		}
 
 		simpleContent, err := simplejson.NewJson(marshaled)
 		if err != nil {
-			return nil, fmt.Errorf("parsing marshaled json as simplejson")
+			return fmt.Errorf("parsing marshaled json as simplejson")
 		}
 
 		for _, override := range rec.ValuesFrom {
 			val, _, err := getReferencedValue(ctx, r.Client, cr.Namespace, override.ValueFrom)
 			if err != nil {
-				return nil, fmt.Errorf("getting referenced value: %w", err)
+				return fmt.Errorf("getting referenced value: %w", err)
 			}
 
 			log.V(1).Info("overriding value", "key", override.TargetPath)
@@ -305,15 +341,20 @@ func (r *GrafanaContactPointReconciler) buildContactPointSettings(ctx context.Co
 			simpleContent.SetPath(strings.Split(override.TargetPath, "."), val)
 		}
 
-		allSettings = append(allSettings, simpleContent.Interface())
+		raw, err := simpleContent.Encode()
+		if err != nil {
+			return fmt.Errorf("encoding new value as json: %w", err)
+		}
+
+		rec.Settings.Raw = raw
 	}
 
-	return allSettings, nil
+	return nil
 }
 
-func (r *GrafanaContactPointReconciler) getReceivers(gClient *genapi.GrafanaHTTPAPI, cr *v1beta1.GrafanaContactPoint) ([]*models.EmbeddedContactPoint, error) {
+func (r *GrafanaContactPointReconciler) getReceivers(ctx context.Context, gClient *genapi.GrafanaHTTPAPI, cr *v1beta1.GrafanaContactPoint) ([]*models.EmbeddedContactPoint, error) {
 	name := cr.NameFromSpecOrMeta()
-	params := provisioning.NewGetContactpointsParams().WithName(&name)
+	params := provisioning.NewGetContactpointsParamsWithContext(ctx).WithName(&name)
 
 	remote, err := gClient.Provisioning.GetContactpoints(params)
 	if err != nil {
@@ -339,7 +380,7 @@ func (r *GrafanaContactPointReconciler) finalize(ctx context.Context, cr *v1beta
 			return fmt.Errorf("building grafana client: %w", err)
 		}
 
-		remoteReceivers, err := r.getReceivers(gClient, cr)
+		remoteReceivers, err := r.getReceivers(ctx, gClient, cr)
 		if err != nil {
 			return err
 		}
