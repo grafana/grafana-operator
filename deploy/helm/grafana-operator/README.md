@@ -135,6 +135,8 @@ It's easier to just manage this configuration outside of the operator.
 | serviceAccount.annotations | object | `{}` | Annotations to add to the service account |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created |
 | serviceAccount.name | string | `""` | The name of the service account to use. If not set and create is true, a name is generated using the fullname template |
+| serviceAccountTokenAllowedAudiences | string | `""` | Sets the `SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES` environment variable, a comma separated list of audiences that `serviceAccountTokenRef` patch sources may request. When set, it takes precedence over the disallowed list. |
+| serviceAccountTokenDisallowedAudiences | string | `"https://kubernetes.default.svc.cluster.local"` | Sets the `SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES` environment variable, a comma separated list of audiences that `serviceAccountTokenRef` patch sources may not request. Ignored when the allowed list is set. The default blocks tokens for the Kubernetes API server itself. |
 | serviceMonitor.additionalLabels | object | `{}` | Set of labels to transfer from the Kubernetes Service onto the target |
 | serviceMonitor.enabled | bool | `false` | Whether to create a ServiceMonitor |
 | serviceMonitor.interval | string | `"1m"` | Set how frequently Prometheus should scrape |

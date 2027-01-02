@@ -58,6 +58,15 @@ clusterDomain: ""
 # Useful when you want to either lower or raise the duration between reconciliations.
 defaultResyncPeriod: 10m
 
+# -- Sets the `SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES` environment variable, a comma separated list of audiences
+# that `serviceAccountTokenRef` patch sources may request. When set, it takes precedence over the disallowed list.
+serviceAccountTokenAllowedAudiences: ""
+
+# -- Sets the `SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES` environment variable, a comma separated list of audiences
+# that `serviceAccountTokenRef` patch sources may not request. Ignored when the allowed list is set.
+# The default blocks tokens for the Kubernetes API server itself.
+serviceAccountTokenDisallowedAudiences: "https://kubernetes.default.svc.cluster.local"
+
 # -- Sets the GOMEMLIMIT variable to a percentage of either the CGroup (v2 or v1) with fallback to the System.
 # Results in less GC cycles when there's memory to spare and more when nearing the limit to reduce OOM kills.
 gomemlimitRatio: "0.9"

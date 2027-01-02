@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: grafana-thanos
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: Grafana
+metadata:
+  name: grafana
+  labels:
+    dashboards: "grafana"
+spec:
+  config:
+    log:
+      mode: "console"
+    auth:
+      disable_login_form: "false"
+    security:
+      admin_user: root
+      admin_password: secret
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDatasource
+metadata:
+  name: thanos
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: "grafana"
+  datasource:
+    name: thanos
+    type: prometheus
+    access: proxy
+    url: https://thanos-querier.monitoring.svc:9091
+    jsonData:
+      httpHeaderName1: Authorization
+    secureJsonData:
+      httpHeaderValue1: placeholder # replaced by the patch below
+  patch:
+    scripts:
+      - '.secureJsonData.httpHeaderValue1 = "Bearer " + env.THANOS_TOKEN'
+    env:
+      - name: THANOS_TOKEN
+        valueFrom:
+          serviceAccountTokenRef:
+            name: grafana-thanos
+            audiences:
+              - thanos-querier
+            expirationSeconds: 3600

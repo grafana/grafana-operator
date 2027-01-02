@@ -95,6 +95,9 @@ var operatorConfig struct {
 	MemLimitRatio           float64       `name:"gomemlimit-ratio"          default:"0.9"   env:"GOMEMLIMIT_RATIO"          help:"The limit defaults to 90% of either the CGroup (v2 or v1) with fallback to the System. Results in less GC cycles when there's memory to spare and more when nearing the limit to reduce OOM kills."`
 	ResyncPeriod            time.Duration `name:"default-resync-period"     default:"10m"   env:"DEFAULT_RESYNC_PERIOD"     help:"Controls the default .spec.resyncPeriod when undefined on CRs."`
 
+	AllowedTokenAudiences    []string `name:"serviceaccount-token-allowed-audiences"    env:"SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES"                                                      help:"Comma separated audiences that serviceAccountTokenRef patch sources may request. When set, takes precedence over the disallowed list."`
+	DisallowedTokenAudiences []string `name:"serviceaccount-token-disallowed-audiences" env:"SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES" default:"https://kubernetes.default.svc.cluster.local" help:"Comma separated audiences that serviceAccountTokenRef patch sources may not request. Ignored when the allowed list is set."`
+
 	ZapDevel           bool   `name:"zap-devel"            default:"false"                                                         help:"Development Mode defaults(encoder=consoleEncoder,logLevel=Debug,stackTraceLevel=Warn)"`
 	ZapEncoder         string `name:"zap-encoder"          default:"console" enum:"console,json"                                   help:"Zap log encoding ('json' or 'console')"`
 	ZapLogLevel        string `name:"zap-log-level"        default:"info"                                                          help:"Zap Level to configure the verbosity of logging. Can be one of 'debug', 'info', 'error', 'panic' or any integer value > 0 which corresponds to custom debug levels of increasing verbosity"`
@@ -341,7 +344,10 @@ func main() { //nolint:gocyclo
 	}
 
 	ctrlCfg := &controllers.Config{
-		ResyncPeriod: operatorConfig.ResyncPeriod,
+		ResyncPeriod:             operatorConfig.ResyncPeriod,
+		AllowedTokenAudiences:    operatorConfig.AllowedTokenAudiences,
+		DisallowedTokenAudiences: operatorConfig.DisallowedTokenAudiences,
+		TokenCache:               controllers.NewTokenCache(),
 	}
 	// Register controllers
 	if err = (&controllers.GrafanaReconciler{

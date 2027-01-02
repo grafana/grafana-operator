@@ -2456,6 +2456,8 @@ This is applied to a resolved dashboard, after variable substitution.
         <td>object</td>
         <td>
           <br/>
+          <br/>
+            <i>Validations</i>:<li>(has(self.configMapKeyRef) ? 1 : 0) + (has(self.secretKeyRef) ? 1 : 0) + (has(self.grafanaRef) ? 1 : 0) + (has(self.serviceAccountTokenRef) ? 1 : 0) == 1: Exactly one of configMapKeyRef, secretKeyRef, grafanaRef or serviceAccountTokenRef must be set</li>
         </td>
         <td>true</td>
       </tr></tbody>
@@ -2497,6 +2499,14 @@ This is applied to a resolved dashboard, after variable substitution.
         <td>object</td>
         <td>
           Selects a key of a Secret.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#grafanadashboardspecpatchenvindexvaluefromserviceaccounttokenref">serviceAccountTokenRef</a></b></td>
+        <td>object</td>
+        <td>
+          Requests a short-lived token for a ServiceAccount through the TokenRequest API.
+The token is refreshed by the operator before it expires.<br/>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -2626,6 +2636,54 @@ More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/nam
         <td>boolean</td>
         <td>
           Specify whether the Secret or its key must be defined<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### GrafanaDashboard.spec.patch.env[index].valueFrom.serviceAccountTokenRef
+<sup><sup>[↩ Parent](#grafanadashboardspecpatchenvindexvaluefrom)</sup></sup>
+
+
+
+Requests a short-lived token for a ServiceAccount through the TokenRequest API.
+The token is refreshed by the operator before it expires.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>audiences</b></td>
+        <td>[]string</td>
+        <td>
+          Audiences the token is intended for. At least one audience is required.
+The operator can restrict allowed audiences, see SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES and SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the ServiceAccount. Must be in the same namespace as the resource.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>expirationSeconds</b></td>
+        <td>integer</td>
+        <td>
+          Requested lifetime of the token in seconds. The token is refreshed after 80% of its lifetime.
+Kubernetes enforces a minimum of 600 seconds and may cap the maximum.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+            <i>Default</i>: 3600<br/>
+            <i>Minimum</i>: 600<br/>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -5752,6 +5810,8 @@ It requires `name` to be set
         <td>object</td>
         <td>
           <br/>
+          <br/>
+            <i>Validations</i>:<li>(has(self.configMapKeyRef) ? 1 : 0) + (has(self.secretKeyRef) ? 1 : 0) + (has(self.grafanaRef) ? 1 : 0) + (has(self.serviceAccountTokenRef) ? 1 : 0) == 1: Exactly one of configMapKeyRef, secretKeyRef, grafanaRef or serviceAccountTokenRef must be set</li>
         </td>
         <td>true</td>
       </tr></tbody>
@@ -5793,6 +5853,14 @@ It requires `name` to be set
         <td>object</td>
         <td>
           Selects a key of a Secret.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#grafanamanifestspecpatchenvindexvaluefromserviceaccounttokenref">serviceAccountTokenRef</a></b></td>
+        <td>object</td>
+        <td>
+          Requests a short-lived token for a ServiceAccount through the TokenRequest API.
+The token is refreshed by the operator before it expires.<br/>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -5922,6 +5990,54 @@ More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/nam
         <td>boolean</td>
         <td>
           Specify whether the Secret or its key must be defined<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### GrafanaManifest.spec.patch.env[index].valueFrom.serviceAccountTokenRef
+<sup><sup>[↩ Parent](#grafanamanifestspecpatchenvindexvaluefrom)</sup></sup>
+
+
+
+Requests a short-lived token for a ServiceAccount through the TokenRequest API.
+The token is refreshed by the operator before it expires.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>audiences</b></td>
+        <td>[]string</td>
+        <td>
+          Audiences the token is intended for. At least one audience is required.
+The operator can restrict allowed audiences, see SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES and SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the ServiceAccount. Must be in the same namespace as the resource.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>expirationSeconds</b></td>
+        <td>integer</td>
+        <td>
+          Requested lifetime of the token in seconds. The token is refreshed after 80% of its lifetime.
+Kubernetes enforces a minimum of 600 seconds and may cap the maximum.<br/>
+          <br/>
+            <i>Format</i>: int64<br/>
+            <i>Default</i>: 3600<br/>
+            <i>Minimum</i>: 600<br/>
         </td>
         <td>false</td>
       </tr></tbody>

@@ -87,6 +87,12 @@ type GrafanaCommonReconciler interface {
 
 type Config struct {
 	ResyncPeriod time.Duration
+	// AllowedTokenAudiences restricts ServiceAccount token requests to these audiences. Takes precedence over DisallowedTokenAudiences.
+	AllowedTokenAudiences []string
+	// DisallowedTokenAudiences rejects ServiceAccount token requests for these audiences. Ignored when AllowedTokenAudiences is set.
+	DisallowedTokenAudiences []string
+	// TokenCache holds issued ServiceAccount tokens until they need to be refreshed. Nil disables caching.
+	TokenCache *TokenCache
 }
 
 func (c *Config) requeueAfter(d *metav1.Duration) time.Duration {
@@ -100,6 +106,26 @@ func (c *Config) requeueAfter(d *metav1.Duration) time.Duration {
 	}
 
 	return DefaultReSyncPeriod
+}
+
+// tokenCache returns the shared token cache, nil when caching is disabled or no config is set.
+func (c *Config) tokenCache() *TokenCache {
+	if c == nil {
+		return nil
+	}
+
+	return c.TokenCache
+}
+
+// requeueAfterWithRefresh returns the resync period, shortened to the token refresh interval when one is set.
+// This guarantees ServiceAccount tokens are replaced before they expire regardless of the configured resyncPeriod.
+func (c *Config) requeueAfterWithRefresh(d *metav1.Duration, refresh time.Duration) time.Duration {
+	resync := c.requeueAfter(d)
+	if refresh > 0 && refresh < resync {
+		return refresh
+	}
+
+	return resync
 }
 
 // Allow slower initial retry on any failure

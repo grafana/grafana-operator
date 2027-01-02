@@ -441,7 +441,44 @@ spec:
                               - key
                               type: object
                               x-kubernetes-map-type: atomic
+                            serviceAccountTokenRef:
+                              description: |-
+                                Requests a short-lived token for a ServiceAccount through the TokenRequest API.
+                                The token is refreshed by the operator before it expires.
+                              properties:
+                                audiences:
+                                  description: |-
+                                    Audiences the token is intended for. At least one audience is required.
+                                    The operator can restrict allowed audiences, see SERVICEACCOUNT_TOKEN_ALLOWED_AUDIENCES and SERVICEACCOUNT_TOKEN_DISALLOWED_AUDIENCES.
+                                  items:
+                                    minLength: 1
+                                    type: string
+                                  minItems: 1
+                                  type: array
+                                expirationSeconds:
+                                  default: 3600
+                                  description: |-
+                                    Requested lifetime of the token in seconds. The token is refreshed after 80% of its lifetime.
+                                    Kubernetes enforces a minimum of 600 seconds and may cap the maximum.
+                                  format: int64
+                                  minimum: 600
+                                  type: integer
+                                name:
+                                  description: Name of the ServiceAccount. Must be
+                                    in the same namespace as the resource.
+                                  minLength: 1
+                                  type: string
+                              required:
+                              - audiences
+                              - name
+                              type: object
                           type: object
+                          x-kubernetes-validations:
+                          - message: Exactly one of configMapKeyRef, secretKeyRef,
+                              grafanaRef or serviceAccountTokenRef must be set
+                            rule: '(has(self.configMapKeyRef) ? 1 : 0) + (has(self.secretKeyRef)
+                              ? 1 : 0) + (has(self.grafanaRef) ? 1 : 0) + (has(self.serviceAccountTokenRef)
+                              ? 1 : 0) == 1'
                       required:
                       - name
                       - valueFrom
